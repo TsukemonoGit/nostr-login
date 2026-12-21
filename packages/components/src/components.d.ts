@@ -501,6 +501,7 @@ declare global {
         "nlSwitchAccount": Info;
         "nlLoginRecentAccount": RecentType;
         "nlRemoveRecent": RecentType;
+        "nlRemoveAccount": Info;
     }
     interface HTMLNlPreviouslyLoggedElement extends Components.NlPreviouslyLogged, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlPreviouslyLoggedElementEventMap>(type: K, listener: (this: HTMLNlPreviouslyLoggedElement, ev: NlPreviouslyLoggedCustomEvent<HTMLNlPreviouslyLoggedElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -856,6 +857,7 @@ declare namespace LocalJSX {
         "accounts"?: Info[];
         "description"?: string;
         "onNlLoginRecentAccount"?: (event: NlPreviouslyLoggedCustomEvent<RecentType>) => void;
+        "onNlRemoveAccount"?: (event: NlPreviouslyLoggedCustomEvent<Info>) => void;
         "onNlRemoveRecent"?: (event: NlPreviouslyLoggedCustomEvent<RecentType>) => void;
         "onNlSwitchAccount"?: (event: NlPreviouslyLoggedCustomEvent<Info>) => void;
         "recents"?: RecentType[];

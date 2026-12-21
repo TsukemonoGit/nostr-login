@@ -102,7 +102,14 @@ export class NostrLoginInitializer {
     });
 
     this.modalManager.on('onSwitchAccount', async (info: Info) => {
-      this.switchAccount(info);
+      try {
+        await this.switchAccount(info);
+      } catch (e) {
+        // 死んだ接続への切替失敗など。未処理の rejection にせず、保存状態を表示に反映する。
+        // 抜け出す手段はアカウント削除（nl-previously-logged）と再ログイン。
+        console.error('nostr login switch account failed', e);
+        this.updateAccounts();
+      }
     });
 
     this.modalManager.on('onLogoutBanner', async (info: Info) => {
@@ -117,6 +124,17 @@ export class NostrLoginInitializer {
       this.updateAccounts();
     });
 
+    this.modalManager.on('onRemoveAccount', async (info: Info) => {
+      const current = this.params.userInfo;
+      if (current && current.pubkey === info.pubkey && current.authMethod === info.authMethod) {
+        // extension の後始末（window.nostr を戻す）も含む通常ログアウトを先に行う。
+        // logout は recents へ移すので、その後の removeAccount で完全に消える。
+        await logout();
+      }
+      await this.authNostrService.removeAccount(info);
+      this.updateAccounts();
+    });
+
     this.bannerManager.on('logout', () => {
       logout();
     });
@@ -126,7 +144,12 @@ export class NostrLoginInitializer {
     });
 
     this.bannerManager.on('onSwitchAccount', async (info: Info) => {
-      this.switchAccount(info);
+      try {
+        await this.switchAccount(info);
+      } catch (e) {
+        console.error('nostr login switch account failed', e);
+        this.updateAccounts();
+      }
     });
 
     this.bannerManager.on('import', () => {
@@ -169,13 +192,15 @@ export class NostrLoginInitializer {
     } else if (info.authMethod === 'otp') {
       this.authNostrService.setOTP(info.pubkey, info.otpData || '');
     } else if (info.authMethod === 'local' && info.sk) {
-      this.authNostrService.setLocal(info, signup);
+      await this.authNostrService.setLocal(info, signup);
     } else if (info.authMethod === 'extension') {
       // trySetExtensionForPubkey will check if
       // we still have the extension and it's the same pubkey
       await this.extensionService.trySetExtensionForPubkey(info.pubkey);
     } else if (info.authMethod === 'connect' && info.sk && info.relays && info.relays[0]) {
-      this.authNostrService.setConnect(info);
+      // await しないと、死んだ接続の復元失敗が init() の catch に届かず、
+      // ログアウトもされずにセッションが残り続ける
+      await this.authNostrService.setConnect(info);
     } else {
       throw new Error('Bad auth info');
     }

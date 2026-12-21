@@ -1,7 +1,17 @@
 // packages/auth/src/modules/AuthNostrService.ts
 // rx-nostr ベースのリレー管理 + NIP-46 RPC 実装
 
-import { localStorageAddAccount, bunkerUrlToInfo, isBunkerUrl, fetchProfile, getBunkerUrl, localStorageRemoveCurrentAccount, createProfile, getIcon } from '../utils';
+import {
+  localStorageAddAccount,
+  bunkerUrlToInfo,
+  isBunkerUrl,
+  fetchProfile,
+  getBunkerUrl,
+  localStorageRemoveAccount,
+  localStorageRemoveCurrentAccount,
+  createProfile,
+  getIcon,
+} from '../utils';
 import { ConnectionString, Info } from '@konemono/nostr-login-components/dist/types/types';
 import { generateSecretKey, getPublicKey, getEventHash, nip19 } from 'nostr-tools';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
@@ -420,22 +430,26 @@ class AuthNostrService extends EventEmitter implements Signer {
     };
   }
 
+  /** 指定した signer の RPC だけを止める（現在のセッションには触らない） */
+  private stopSignerRpc(signer: Nip46Signer | null) {
+    if (!signer || !signer.rpc) return;
+    // RPC pending requestsをクリア
+    try {
+      (signer.rpc as any).clearPendingRequests?.();
+    } catch (e) {
+      console.warn('Failed to clear pending requests', e);
+    }
+    // RPC subscriptionを停止
+    try {
+      (signer.rpc as any).stop?.();
+    } catch (e) {
+      console.warn('Failed to stop RPC subscription', e);
+    }
+  }
+
   private releaseSigner() {
     console.log('releaseSigner called');
-    // RPC pending requestsをクリア
-    if (this.signer && this.signer.rpc) {
-      try {
-        (this.signer.rpc as any).clearPendingRequests?.();
-      } catch (e) {
-        console.warn('Failed to clear pending requests', e);
-      }
-      // RPC subscriptionを停止
-      try {
-        (this.signer.rpc as any).stop?.();
-      } catch (e) {
-        console.warn('Failed to stop RPC subscription', e);
-      }
-    }
+    this.stopSignerRpc(this.signer);
 
     // signerを削除
     this.signer = null;
@@ -455,21 +469,79 @@ class AuthNostrService extends EventEmitter implements Signer {
     this.signerPromise = undefined;
   }
 
+  /**
+   * ログアウト。ローカルファーストで、必ず完了する。
+   *
+   * signer 側の接続が既に消えている場合（Amber 再インストール等）は logout RPC に
+   * 返事が来ない。以前は RPC の完了を待ってからローカルを消していたため、
+   * タイムアウトまで「ログアウトできない」状態になり、途中でリロードすると
+   * セッションが残って詰んでいた。
+   *
+   * そのため、ローカルのセッションは即座に消し、signer への通知は
+   * 短いタイムアウト付きのベストエフォートとして裏で送る。
+   * 戻り値の Promise はローカルログアウトの完了で解決する（通知の完了は待たない）。
+   */
   public async logout(keepSigner = false) {
-    // NIP-46 logout を送信（signer が session を削除）
-    if (this.signer && !keepSigner) {
-      try {
-        await this.signer.logout();
-      } catch (e) {
-        console.warn('NIP-46 logout RPC failed (non-fatal):', e);
-      }
+    if (keepSigner) {
+      // importAndConnect 経路: 新しい signer を保持したまま古い現在アカウントだけ落とす
+      localStorageRemoveCurrentAccount();
+      this.onAuth('logout');
+      this.emit('updateAccounts');
+      return;
     }
 
-    if (!keepSigner) this.releaseSigner();
+    const signer = this.signer;
+
+    // 通知の送信を開始してからローカルを消す（消した後では送れないため）。
+    // 失敗・タイムアウトは非致命。signer 側の認可だけ残る可能性はあるが、
+    // ローカルのクライアント鍵を消すので、こちらからはもう使えない。
+    const notifySigner = signer
+      ? signer.logout().catch(e => {
+          console.warn('NIP-46 logout RPC failed (non-fatal):', e);
+        })
+      : Promise.resolve();
+
+    // ローカルセッションを即座に切り離す
+    if (this.signer === signer) this.signer = null;
+    this.localSigner = null;
+    if (this.signerErrCallback) {
+      this.signerErrCallback('cancelled');
+      this.signerErrCallback = undefined;
+    }
+    this.signerPromise = undefined;
 
     localStorageRemoveCurrentAccount();
-
     this.onAuth('logout');
+    this.emit('updateAccounts');
+
+    // 通知が終わったら古い signer の RPC を止める。
+    // 既に新しいセッションが始まっていたら、共有プールのリレーには触らない
+    // （新しい signer が使っている可能性があるため）。
+    void notifySigner.finally(() => {
+      this.stopSignerRpc(signer);
+      if (!this.signer) this.pool.removeAllRelays();
+    });
+  }
+
+  /**
+   * 保存済みアカウントを完全に削除する（recents にも残さない）。
+   * 現在のセッションなら先にログアウトする。
+   * signer 側で認可が消えた死んだ接続情報を、UI から掃除するためのもの。
+   */
+  public async removeAccount(info: Pick<Info, 'pubkey' | 'authMethod'>) {
+    const current = this.params.userInfo;
+    const isCurrentSession = Boolean(current && current.pubkey === info.pubkey && current.authMethod === info.authMethod);
+
+    if (isCurrentSession) {
+      // logout は recents へ移すので、その後に完全削除する
+      await this.logout();
+      localStorageRemoveAccount(info);
+    } else {
+      const wasStoredCurrent = localStorageRemoveAccount(info);
+      // 保存上の現在アカウントだったのにセッションが無い（復元失敗等）場合も、
+      // アプリ側にログアウトを伝えて状態を揃える
+      if (wasStoredCurrent && !this.params.userInfo) this.onAuth('logout');
+    }
 
     this.emit('updateAccounts');
   }
