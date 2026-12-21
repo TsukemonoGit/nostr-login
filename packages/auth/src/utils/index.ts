@@ -303,6 +303,33 @@ export const localStorageRemoveCurrentAccount = () => {
   localStorageRemoveItem(LOCAL_STORE_KEY);
 };
 
+/**
+ * 保存済みアカウントを完全に削除する（recents へは移さない）。
+ * 現在のアカウントだった場合は現在セッションの保存も消し、true を返す。
+ * 死んだ接続情報（signer 側で認可が消えた connect 等）を掃除するためのもの。
+ */
+export const localStorageRemoveAccount = (user: Pick<Info, 'pubkey' | 'authMethod'>): boolean => {
+  const isSame = (el: Pick<Info, 'pubkey' | 'authMethod'>) => el.pubkey === user.pubkey && el.authMethod === user.authMethod;
+
+  const loggedInAccounts: Info[] = localStorageGetItem(LOGGED_IN_ACCOUNTS) || [];
+  const recentsAccounts: RecentType[] = localStorageGetItem(RECENT_ACCOUNTS) || [];
+  loggedInAccounts.forEach(a => upgradeInfo(a));
+  recentsAccounts.forEach(a => upgradeInfo(a));
+
+  localStorageSetItem(LOGGED_IN_ACCOUNTS, JSON.stringify(loggedInAccounts.filter(el => !isSame(el))));
+  localStorageSetItem(RECENT_ACCOUNTS, JSON.stringify(recentsAccounts.filter(el => !isSame(el))));
+
+  const current: Info | null = localStorageGetItem(LOCAL_STORE_KEY);
+  if (current) {
+    upgradeInfo(current);
+    if (isSame(current)) {
+      localStorageRemoveItem(LOCAL_STORE_KEY);
+      return true;
+    }
+  }
+  return false;
+};
+
 export const localStorageRemoveRecent = (user: RecentType) => {
   const recentsAccounts: RecentType[] = localStorageGetItem(RECENT_ACCOUNTS) || [];
   recentsAccounts.forEach(a => upgradeInfo(a));

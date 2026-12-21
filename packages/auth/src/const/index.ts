@@ -7,6 +7,9 @@ export const DEFAULT_NIP46_RELAYS = ['wss://relay.nsec.app/', 'wss://ephemeral.s
 // Nip46タイムアウト設定
 export const NIP46_REQUEST_TIMEOUT = 30000; // 30秒
 
+// ログアウト通知のタイムアウト。相手が応答しなくてもローカルログアウトを待たせないため短くする
+export const LOGOUT_RPC_TIMEOUT = 5000; // 5秒
+
 // Outboxリレー（プロフィール取得・作成用）
 export const OUTBOX_RELAYS = ['wss://purplepag.es', 'wss://relay.nos.social', 'wss://user.kindpag.es', 'wss://relay.damus.io', 'wss://nos.lol'];
 

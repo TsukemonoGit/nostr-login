@@ -5,6 +5,7 @@ import { RelayPool } from './RelayPool';
 import { IframeNostrRpc } from './IframeNostrRpc';
 import { Nip46Error } from './errors';
 import { PrivateKeySigner } from '../Signer';
+import { LOGOUT_RPC_TIMEOUT } from '../../const';
 import type { RpcResponse } from './types';
 
 export class Nip46Signer extends EventEmitter {
@@ -190,10 +191,18 @@ export class Nip46Signer extends EventEmitter {
 
   /**
    * NIP-46 logout — リモート signer にセッション終了を通知
+   *
+   * signer 側の接続が既に消えている（アプリ再インストール等）と返事は来ないため、
+   * 通常の RPC タイムアウトより短い時間で諦める。呼び出し側は失敗を非致命として扱うこと。
    */
-  public async logout(): Promise<void> {
+  public async logout(timeoutMs: number = LOGOUT_RPC_TIMEOUT): Promise<void> {
     return new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Nip46Error('Logout timeout: no response from signer', 'TIMEOUT'));
+      }, timeoutMs);
+
       this.rpc.sendRequest(this.bunkerPubkey, 'logout', [], 24133, (response: RpcResponse) => {
+        clearTimeout(timeout);
         if (response.error) {
           reject(new Nip46Error(response.error, 'SIGNER_REJECTED'));
         } else {
