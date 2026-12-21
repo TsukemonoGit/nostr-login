@@ -310,7 +310,10 @@ export class NostrLoginInitializer {
     } catch (e) {
       console.log('nostr login init error', e);
 
-      await logout();
+      // 復元中に別のログインが始まっていたら、その新しいセッションは消さない。
+      // 復元対象の後始末（保存済みセッションを落とす）は、現在のセッションが
+      // 無い場合だけ行う。
+      if (!this.params.userInfo) await logout();
     }
 
     // ensure current state

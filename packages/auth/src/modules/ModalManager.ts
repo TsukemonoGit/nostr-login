@@ -492,10 +492,10 @@ class ModalManager extends EventEmitter {
         this.emit('updateAccounts');
       });
 
-      this.modal.addEventListener('nlRemoveAccount', async (event: any) => {
+      this.modal.addEventListener('nlRemoveAccount', async (event: Event) => {
         // 保存済みアカウントの完全削除。現在のセッションなら
         // extension の後始末も含めて index 側でログアウトしてから消す
-        this.emit('onRemoveAccount', event.detail as Info);
+        this.emit('onRemoveAccount', (event as CustomEvent<Info>).detail);
       });
 
       const nameToPubkey = async (nameNpub: string) => {
