@@ -36,7 +36,7 @@ export class NlConnect {
   }
 
   handleConnectionString() {
-    this.handleChangeScreen(CURRENT_MODULE.CONNECTION_STRING)
+    this.handleChangeScreen(CURRENT_MODULE.CONNECTION_STRING);
   }
 
   render() {
@@ -54,18 +54,28 @@ export class NlConnect {
               <p class="nl-description font-medium text-sm pb-1.5">Select key store:</p>
               <ul class="p-2 rounded-lg border border-gray-200 flex flex-col w-full gap-0.5">
                 {this.connectionStringServices.map(el => {
+                  const isLoading = el.available === 'loading';
+                  const isUnavailable = el.available === false;
+                  const isDisabled = isLoading || isUnavailable;
+
                   return (
-                    <li>
+                    <li class={isDisabled ? 'opacity-50 pointer-events-none' : ''}>
                       <a
-                        href={el.link}
+                        href={isDisabled ? undefined : el.link}
                         target="_blank"
-                        onClick={e => this.handleOpenLink(e, el)}
-                        class="flex items-center gap-x-3.5 w-full hover:bg-gray-300 flex cursor-pointer items-center gap-x-3.5 py-2 px-3 rounded-lg text-sm justify-between"
+                        onClick={e => {
+                          if (isDisabled) {
+                            e.preventDefault();
+                            return;
+                          }
+                          this.handleOpenLink(e, el);
+                        }}
+                        class={`flex items-center gap-x-3.5 w-full py-2 px-3 rounded-lg text-sm justify-between ${isDisabled ? 'cursor-default' : 'hover:bg-gray-300 cursor-pointer'}`}
                       >
                         <div class="w-full max-w-7 h-7 flex relative">
                           <div class="uppercase font-bold w-full h-full rounded-full border border-gray-400 flex justify-center items-center">
                             {Boolean(el.img) ? (
-                              <img class="w-full rounded-full" src={el.img} alt={el.name} />
+                              <img class={`w-full rounded-full ${isUnavailable ? 'grayscale' : ''}`} src={el.img} alt={el.name} />
                             ) : (
                               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#9ca3af" class="w-4 h-4 block">
                                 <path
@@ -78,7 +88,11 @@ export class NlConnect {
                           </div>
                         </div>
                         <div class="overflow-hidden flex flex-col w-full">
-                          <div class="nl-title truncate overflow-hidden">{el.name}</div>
+                          <div class="nl-title truncate overflow-hidden">
+                            {el.name}
+                            {isLoading && <span class="nl-description text-xs ml-2">checking...</span>}
+                            {isUnavailable && <span class="nl-description text-xs ml-2">offline</span>}
+                          </div>
                         </div>
                       </a>
                     </li>
@@ -91,6 +105,16 @@ export class NlConnect {
         <div class="ps-4 pe-4 overflow-y-auto">
           <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
         </div>
+
+        <div class="max-w-72 mx-auto">
+          <nl-nip46-relay-settings
+            defaultRelays={state.customNip46Relays}
+            onNlRelaysChanged={e => {
+              state.customNip46Relays = e.detail;
+            }}
+          />
+        </div>
+
         <div class="max-w-52 mx-auto pb-5">
           {(this.allowAuthMethod('connect') || this.allowAuthMethod('readOnly')) && (
             <div class="flex justify-center">

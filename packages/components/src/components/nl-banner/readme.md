@@ -5,30 +5,32 @@
 
 ## Properties
 
-| Property      | Attribute      | Description | Type                                                       | Default     |
-| ------------- | -------------- | ----------- | ---------------------------------------------------------- | ----------- |
-| `accounts`    | --             |             | `Info[]`                                                   | `[]`        |
-| `darkMode`    | `dark-mode`    |             | `boolean`                                                  | `false`     |
-| `hiddenMode`  | `hidden-mode`  |             | `boolean`                                                  | `false`     |
-| `isLoading`   | `is-loading`   |             | `boolean`                                                  | `false`     |
-| `isOpen`      | `is-open`      |             | `boolean`                                                  | `false`     |
-| `notify`      | --             |             | `BannerNotify`                                             | `null`      |
-| `theme`       | `theme`        |             | `"crab" \| "default" \| "lemonade" \| "ocean" \| "purple"` | `'default'` |
-| `titleBanner` | `title-banner` |             | `string`                                                   | `''`        |
-| `userInfo`    | --             |             | `Info`                                                     | `null`      |
+| Property         | Attribute         | Description | Type                                                       | Default     |
+| ---------------- | ----------------- | ----------- | ---------------------------------------------------------- | ----------- |
+| `accounts`       | --                |             | `Info[]`                                                   | `[]`        |
+| `bannerPosition` | `banner-position` |             | `"bottom" \| "center" \| "top"`                            | `'center'`  |
+| `darkMode`       | `dark-mode`       |             | `boolean`                                                  | `false`     |
+| `hiddenMode`     | `hidden-mode`     |             | `boolean`                                                  | `false`     |
+| `isLoading`      | `is-loading`      |             | `boolean`                                                  | `false`     |
+| `isOpen`         | `is-open`         |             | `boolean`                                                  | `false`     |
+| `notify`         | --                |             | `BannerNotify`                                             | `null`      |
+| `theme`          | `theme`           |             | `"crab" \| "default" \| "lemonade" \| "ocean" \| "purple"` | `'default'` |
+| `titleBanner`    | `title-banner`    |             | `string`                                                   | `''`        |
+| `userInfo`       | --                |             | `Info`                                                     | `null`      |
 
 
 ## Events
 
-| Event                             | Description | Type                  |
-| --------------------------------- | ----------- | --------------------- |
-| `handleConfirmLogout`             |             | `CustomEvent<string>` |
-| `handleImportModal`               |             | `CustomEvent<string>` |
-| `handleLoginBanner`               |             | `CustomEvent<string>` |
-| `handleLogoutBanner`              |             | `CustomEvent<string>` |
-| `handleNotifyConfirmBanner`       |             | `CustomEvent<string>` |
-| `handleNotifyConfirmBannerIframe` |             | `CustomEvent<string>` |
-| `handleOpenWelcomeModal`          |             | `CustomEvent<string>` |
+| Event                         | Description | Type                  |
+| ----------------------------- | ----------- | --------------------- |
+| `nlCancelTimeout`             |             | `CustomEvent<void>`   |
+| `nlConfirmLogout`             |             | `CustomEvent<string>` |
+| `nlImportModal`               |             | `CustomEvent<string>` |
+| `nlLoginBanner`               |             | `CustomEvent<string>` |
+| `nlLogoutBanner`              |             | `CustomEvent<string>` |
+| `nlNotifyConfirmBanner`       |             | `CustomEvent<string>` |
+| `nlNotifyConfirmBannerIframe` |             | `CustomEvent<string>` |
+| `nlOpenWelcomeModal`          |             | `CustomEvent<string>` |
 
 
 ## Dependencies

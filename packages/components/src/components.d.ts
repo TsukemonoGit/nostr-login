@@ -42,6 +42,7 @@ export namespace Components {
     }
     interface NlBanner {
         "accounts": Info[];
+        "bannerPosition": 'top' | 'center' | 'bottom';
         "darkMode": boolean;
         "hiddenMode": boolean;
         "isLoading": boolean;
@@ -101,6 +102,12 @@ export namespace Components {
     interface NlLoginStatus {
         "info": RecentType | Info | undefined;
     }
+    interface NlNip46RelaySettings {
+        /**
+          * 親から渡される現在のリレーリスト（localStorage由来の場合あり）
+         */
+        "defaultRelays": string[];
+    }
     interface NlOtpMigrate {
         "services": ConnectionString[];
         "textImport": string;
@@ -129,6 +136,10 @@ export namespace Components {
     }
     interface NlSigninConnectionString {
         "connectionString": string;
+        "description": string;
+        "titleLogin": string;
+    }
+    interface NlSigninNsec {
         "description": string;
         "titleLogin": string;
     }
@@ -198,6 +209,10 @@ export interface NlLocalSignupCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLNlLocalSignupElement;
 }
+export interface NlNip46RelaySettingsCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLNlNip46RelaySettingsElement;
+}
 export interface NlOtpMigrateCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLNlOtpMigrateElement;
@@ -221,6 +236,10 @@ export interface NlSigninBunkerUrlCustomEvent<T> extends CustomEvent<T> {
 export interface NlSigninConnectionStringCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLNlSigninConnectionStringElement;
+}
+export interface NlSigninNsecCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLNlSigninNsecElement;
 }
 export interface NlSigninOtpCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -265,13 +284,14 @@ declare global {
         new (): HTMLNlAuthElement;
     };
     interface HTMLNlBannerElementEventMap {
-        "handleNotifyConfirmBanner": string;
-        "handleNotifyConfirmBannerIframe": string;
-        "handleLoginBanner": string;
-        "handleLogoutBanner": string;
-        "handleOpenWelcomeModal": string;
-        "handleConfirmLogout": string;
-        "handleImportModal": string;
+        "nlNotifyConfirmBanner": string;
+        "nlNotifyConfirmBannerIframe": string;
+        "nlLoginBanner": string;
+        "nlLogoutBanner": string;
+        "nlOpenWelcomeModal": string;
+        "nlConfirmLogout": string;
+        "nlImportModal": string;
+        "nlCancelTimeout": void;
     }
     interface HTMLNlBannerElement extends Components.NlBanner, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlBannerElementEventMap>(type: K, listener: (this: HTMLNlBannerElement, ev: NlBannerCustomEvent<HTMLNlBannerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -294,8 +314,8 @@ declare global {
         new (): HTMLNlButtonElement;
     };
     interface HTMLNlChangeAccountElementEventMap {
-        "handleOpenWelcomeModal": string;
-        "handleSwitchAccount": Info;
+        "nlOpenWelcomeModal": string;
+        "nlSwitchAccount": Info;
     }
     interface HTMLNlChangeAccountElement extends Components.NlChangeAccount, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlChangeAccountElementEventMap>(type: K, listener: (this: HTMLNlChangeAccountElement, ev: NlChangeAccountCustomEvent<HTMLNlChangeAccountElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -312,8 +332,8 @@ declare global {
         new (): HTMLNlChangeAccountElement;
     };
     interface HTMLNlConfirmLogoutElementEventMap {
-        "handleLogoutBanner": string;
-        "handleBackUpModal": string;
+        "nlLogoutBanner": string;
+        "nlBackUpModal": string;
         "nlCloseModal": any;
     }
     interface HTMLNlConfirmLogoutElement extends Components.NlConfirmLogout, HTMLStencilElement {
@@ -401,8 +421,8 @@ declare global {
         new (): HTMLNlInfoExtensionElement;
     };
     interface HTMLNlLoadingElementEventMap {
-        "stopFetchHandler": boolean;
-        "handleContinue": boolean;
+        "nlStopFetch": boolean;
+        "nlContinue": boolean;
     }
     interface HTMLNlLoadingElement extends Components.NlLoading, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlLoadingElementEventMap>(type: K, listener: (this: HTMLNlLoadingElement, ev: NlLoadingCustomEvent<HTMLNlLoadingElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -421,7 +441,7 @@ declare global {
     interface HTMLNlLocalSignupElementEventMap {
         "nlLocalSignup": string;
         "nlSignupNjump": void;
-        "fetchHandler": boolean;
+        "nlFetchStatus": boolean;
     }
     interface HTMLNlLocalSignupElement extends Components.NlLocalSignup, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlLocalSignupElementEventMap>(type: K, listener: (this: HTMLNlLocalSignupElement, ev: NlLocalSignupCustomEvent<HTMLNlLocalSignupElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -442,6 +462,23 @@ declare global {
     var HTMLNlLoginStatusElement: {
         prototype: HTMLNlLoginStatusElement;
         new (): HTMLNlLoginStatusElement;
+    };
+    interface HTMLNlNip46RelaySettingsElementEventMap {
+        "nlRelaysChanged": string[];
+    }
+    interface HTMLNlNip46RelaySettingsElement extends Components.NlNip46RelaySettings, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLNlNip46RelaySettingsElementEventMap>(type: K, listener: (this: HTMLNlNip46RelaySettingsElement, ev: NlNip46RelaySettingsCustomEvent<HTMLNlNip46RelaySettingsElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLNlNip46RelaySettingsElementEventMap>(type: K, listener: (this: HTMLNlNip46RelaySettingsElement, ev: NlNip46RelaySettingsCustomEvent<HTMLNlNip46RelaySettingsElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLNlNip46RelaySettingsElement: {
+        prototype: HTMLNlNip46RelaySettingsElement;
+        new (): HTMLNlNip46RelaySettingsElement;
     };
     interface HTMLNlOtpMigrateElementEventMap {
         "nlImportAccount": ConnectionString;
@@ -549,6 +586,23 @@ declare global {
         prototype: HTMLNlSigninConnectionStringElement;
         new (): HTMLNlSigninConnectionStringElement;
     };
+    interface HTMLNlSigninNsecElementEventMap {
+        "nlLoginNsec": string;
+    }
+    interface HTMLNlSigninNsecElement extends Components.NlSigninNsec, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLNlSigninNsecElementEventMap>(type: K, listener: (this: HTMLNlSigninNsecElement, ev: NlSigninNsecCustomEvent<HTMLNlSigninNsecElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLNlSigninNsecElementEventMap>(type: K, listener: (this: HTMLNlSigninNsecElement, ev: NlSigninNsecCustomEvent<HTMLNlSigninNsecElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLNlSigninNsecElement: {
+        prototype: HTMLNlSigninNsecElement;
+        new (): HTMLNlSigninNsecElement;
+    };
     interface HTMLNlSigninOtpElementEventMap {
         "nlLoginOTPUser": string;
         "nlLoginOTPCode": string;
@@ -589,7 +643,7 @@ declare global {
     interface HTMLNlSignupElementEventMap {
         "nlSignup": string;
         "nlCheckSignup": string;
-        "fetchHandler": boolean;
+        "nlFetchStatus": boolean;
     }
     interface HTMLNlSignupElement extends Components.NlSignup, HTMLStencilElement {
         addEventListener<K extends keyof HTMLNlSignupElementEventMap>(type: K, listener: (this: HTMLNlSignupElement, ev: NlSignupCustomEvent<HTMLNlSignupElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -650,12 +704,14 @@ declare global {
         "nl-loading": HTMLNlLoadingElement;
         "nl-local-signup": HTMLNlLocalSignupElement;
         "nl-login-status": HTMLNlLoginStatusElement;
+        "nl-nip46-relay-settings": HTMLNlNip46RelaySettingsElement;
         "nl-otp-migrate": HTMLNlOtpMigrateElement;
         "nl-previously-logged": HTMLNlPreviouslyLoggedElement;
         "nl-select": HTMLNlSelectElement;
         "nl-signin": HTMLNlSigninElement;
         "nl-signin-bunker-url": HTMLNlSigninBunkerUrlElement;
         "nl-signin-connection-string": HTMLNlSigninConnectionStringElement;
+        "nl-signin-nsec": HTMLNlSigninNsecElement;
         "nl-signin-otp": HTMLNlSigninOtpElement;
         "nl-signin-read-only": HTMLNlSigninReadOnlyElement;
         "nl-signup": HTMLNlSignupElement;
@@ -700,18 +756,20 @@ declare namespace LocalJSX {
     }
     interface NlBanner {
         "accounts"?: Info[];
+        "bannerPosition"?: 'top' | 'center' | 'bottom';
         "darkMode"?: boolean;
         "hiddenMode"?: boolean;
         "isLoading"?: boolean;
         "isOpen"?: boolean;
         "notify"?: BannerNotify | null;
-        "onHandleConfirmLogout"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleImportModal"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleLoginBanner"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleLogoutBanner"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleNotifyConfirmBanner"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleNotifyConfirmBannerIframe"?: (event: NlBannerCustomEvent<string>) => void;
-        "onHandleOpenWelcomeModal"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlCancelTimeout"?: (event: NlBannerCustomEvent<void>) => void;
+        "onNlConfirmLogout"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlImportModal"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlLoginBanner"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlLogoutBanner"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlNotifyConfirmBanner"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlNotifyConfirmBannerIframe"?: (event: NlBannerCustomEvent<string>) => void;
+        "onNlOpenWelcomeModal"?: (event: NlBannerCustomEvent<string>) => void;
         "theme"?: NlTheme;
         "titleBanner"?: string;
         "userInfo"?: Info | null;
@@ -726,15 +784,15 @@ declare namespace LocalJSX {
         "accounts"?: Info[];
         "currentAccount"?: Info;
         "darkMode"?: boolean;
-        "onHandleOpenWelcomeModal"?: (event: NlChangeAccountCustomEvent<string>) => void;
-        "onHandleSwitchAccount"?: (event: NlChangeAccountCustomEvent<Info>) => void;
+        "onNlOpenWelcomeModal"?: (event: NlChangeAccountCustomEvent<string>) => void;
+        "onNlSwitchAccount"?: (event: NlChangeAccountCustomEvent<Info>) => void;
         "theme"?: 'default' | 'ocean' | 'lemonade' | 'purple';
     }
     interface NlConfirmLogout {
         "description"?: string;
-        "onHandleBackUpModal"?: (event: NlConfirmLogoutCustomEvent<string>) => void;
-        "onHandleLogoutBanner"?: (event: NlConfirmLogoutCustomEvent<string>) => void;
+        "onNlBackUpModal"?: (event: NlConfirmLogoutCustomEvent<string>) => void;
         "onNlCloseModal"?: (event: NlConfirmLogoutCustomEvent<any>) => void;
+        "onNlLogoutBanner"?: (event: NlConfirmLogoutCustomEvent<string>) => void;
         "titleModal"?: string;
     }
     interface NlConnect {
@@ -764,14 +822,14 @@ declare namespace LocalJSX {
     interface NlInfoExtension {
     }
     interface NlLoading {
-        "onHandleContinue"?: (event: NlLoadingCustomEvent<boolean>) => void;
-        "onStopFetchHandler"?: (event: NlLoadingCustomEvent<boolean>) => void;
+        "onNlContinue"?: (event: NlLoadingCustomEvent<boolean>) => void;
+        "onNlStopFetch"?: (event: NlLoadingCustomEvent<boolean>) => void;
         "path"?: string;
     }
     interface NlLocalSignup {
         "description"?: string;
         "descriptionNjump"?: string;
-        "onFetchHandler"?: (event: NlLocalSignupCustomEvent<boolean>) => void;
+        "onNlFetchStatus"?: (event: NlLocalSignupCustomEvent<boolean>) => void;
         "onNlLocalSignup"?: (event: NlLocalSignupCustomEvent<string>) => void;
         "onNlSignupNjump"?: (event: NlLocalSignupCustomEvent<void>) => void;
         "signupNjump"?: boolean;
@@ -779,6 +837,13 @@ declare namespace LocalJSX {
     }
     interface NlLoginStatus {
         "info"?: RecentType | Info | undefined;
+    }
+    interface NlNip46RelaySettings {
+        /**
+          * 親から渡される現在のリレーリスト（localStorage由来の場合あり）
+         */
+        "defaultRelays"?: string[];
+        "onNlRelaysChanged"?: (event: NlNip46RelaySettingsCustomEvent<string[]>) => void;
     }
     interface NlOtpMigrate {
         "onNlImportAccount"?: (event: NlOtpMigrateCustomEvent<ConnectionString>) => void;
@@ -821,6 +886,11 @@ declare namespace LocalJSX {
         "onNlNostrConnectDefault"?: (event: NlSigninConnectionStringCustomEvent<void>) => void;
         "titleLogin"?: string;
     }
+    interface NlSigninNsec {
+        "description"?: string;
+        "onNlLoginNsec"?: (event: NlSigninNsecCustomEvent<string>) => void;
+        "titleLogin"?: string;
+    }
     interface NlSigninOtp {
         "description"?: string;
         "descriptionOTP"?: string;
@@ -839,8 +909,8 @@ declare namespace LocalJSX {
     interface NlSignup {
         "bunkers"?: string;
         "description"?: string;
-        "onFetchHandler"?: (event: NlSignupCustomEvent<boolean>) => void;
         "onNlCheckSignup"?: (event: NlSignupCustomEvent<string>) => void;
+        "onNlFetchStatus"?: (event: NlSignupCustomEvent<boolean>) => void;
         "onNlSignup"?: (event: NlSignupCustomEvent<string>) => void;
         "titleSignup"?: string;
     }
@@ -875,12 +945,14 @@ declare namespace LocalJSX {
         "nl-loading": NlLoading;
         "nl-local-signup": NlLocalSignup;
         "nl-login-status": NlLoginStatus;
+        "nl-nip46-relay-settings": NlNip46RelaySettings;
         "nl-otp-migrate": NlOtpMigrate;
         "nl-previously-logged": NlPreviouslyLogged;
         "nl-select": NlSelect;
         "nl-signin": NlSignin;
         "nl-signin-bunker-url": NlSigninBunkerUrl;
         "nl-signin-connection-string": NlSigninConnectionString;
+        "nl-signin-nsec": NlSigninNsec;
         "nl-signin-otp": NlSigninOtp;
         "nl-signin-read-only": NlSigninReadOnly;
         "nl-signup": NlSignup;
@@ -908,12 +980,14 @@ declare module "@stencil/core" {
             "nl-loading": LocalJSX.NlLoading & JSXBase.HTMLAttributes<HTMLNlLoadingElement>;
             "nl-local-signup": LocalJSX.NlLocalSignup & JSXBase.HTMLAttributes<HTMLNlLocalSignupElement>;
             "nl-login-status": LocalJSX.NlLoginStatus & JSXBase.HTMLAttributes<HTMLNlLoginStatusElement>;
+            "nl-nip46-relay-settings": LocalJSX.NlNip46RelaySettings & JSXBase.HTMLAttributes<HTMLNlNip46RelaySettingsElement>;
             "nl-otp-migrate": LocalJSX.NlOtpMigrate & JSXBase.HTMLAttributes<HTMLNlOtpMigrateElement>;
             "nl-previously-logged": LocalJSX.NlPreviouslyLogged & JSXBase.HTMLAttributes<HTMLNlPreviouslyLoggedElement>;
             "nl-select": LocalJSX.NlSelect & JSXBase.HTMLAttributes<HTMLNlSelectElement>;
             "nl-signin": LocalJSX.NlSignin & JSXBase.HTMLAttributes<HTMLNlSigninElement>;
             "nl-signin-bunker-url": LocalJSX.NlSigninBunkerUrl & JSXBase.HTMLAttributes<HTMLNlSigninBunkerUrlElement>;
             "nl-signin-connection-string": LocalJSX.NlSigninConnectionString & JSXBase.HTMLAttributes<HTMLNlSigninConnectionStringElement>;
+            "nl-signin-nsec": LocalJSX.NlSigninNsec & JSXBase.HTMLAttributes<HTMLNlSigninNsecElement>;
             "nl-signin-otp": LocalJSX.NlSigninOtp & JSXBase.HTMLAttributes<HTMLNlSigninOtpElement>;
             "nl-signin-read-only": LocalJSX.NlSigninReadOnly & JSXBase.HTMLAttributes<HTMLNlSigninReadOnlyElement>;
             "nl-signup": LocalJSX.NlSignup & JSXBase.HTMLAttributes<HTMLNlSignupElement>;

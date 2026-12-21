@@ -1,4 +1,4 @@
-import { Info, AuthMethod, ConnectionString, RecentType, BannerNotify } from 'nostr-login-components/dist/types/types';
+import { Info, AuthMethod, ConnectionString, RecentType, BannerNotify } from '@konemono/nostr-login-components/dist/types/types';
 
 export interface NostrLoginAuthOptions {
   localNsec?: string;
@@ -18,13 +18,15 @@ export type StartScreens =
   | 'signup'
   | 'local-signup'
   | 'login'
+  | 'login-nsec'
   | 'otp'
   | 'connect'
   | 'login-bunker-url'
   | 'login-read-only'
   | 'connection-string'
   | 'switch-account'
-  | 'import';
+  | 'import'
+  | 'confirm-logout';
 
 export interface NostrLoginOptions {
   // optional
@@ -37,6 +39,9 @@ export interface NostrLoginOptions {
 
   // do not show the banner, modals must be `launch`-ed
   noBanner?: boolean;
+
+  // banner vertical position: 'top', 'center', 'bottom' (default: 'center')
+  bannerPosition?: 'top' | 'center' | 'bottom';
 
   // forward reqs to this bunker origin for testing
   devOverrideBunkerOrigin?: string;

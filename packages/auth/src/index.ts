@@ -1,8 +1,8 @@
-import 'nostr-login-components';
+import '@konemono/nostr-login-components';
 import { AuthNostrService, NostrExtensionService, Popup, NostrParams, Nostr, ProcessManager, BannerManager, ModalManager } from './modules';
 import { NostrLoginAuthOptions, NostrLoginOptions, StartScreens } from './types';
 import { localStorageGetAccounts, localStorageGetCurrent, localStorageGetRecents, localStorageSetItem } from './utils';
-import { Info } from 'nostr-login-components/dist/types/types';
+import { Info } from '@konemono/nostr-login-components/dist/types/types';
 import { NostrObjectParams } from './modules/Nostr';
 
 export class NostrLoginInitializer {
@@ -110,7 +110,6 @@ export class NostrLoginInitializer {
     });
 
     this.bannerManager.on('onConfirmLogout', async () => {
-      // @ts-ignore
       this.launch('confirm-logout');
     });
 
@@ -144,6 +143,14 @@ export class NostrLoginInitializer {
 
     this.bannerManager.on('launch', (startScreen?: StartScreens) => {
       this.launch(startScreen);
+    });
+
+    this.bannerManager.on('cancelTimeout', () => {
+      // signerインスタンスは保持し、進行中のRPCリクエストだけキャンセルする
+      // （オンライン復帰後にsignerを再利用できるようにするため）
+      this.authNostrService.cancelPendingRequests();
+      this.processManager.cancelAllPendingCalls();
+      this.bannerManager.onCallEnd();
     });
   }
 
@@ -250,9 +257,7 @@ export class NostrLoginInitializer {
     this.extensionService.startCheckingExtension(this.nostr);
 
     // set ourselves as nostr
-
-    // @ts-ignore
-    window.nostr = this.nostr;
+    (window as any).nostr = this.nostr;
 
     // connect launching of our modals to nl-button elements
     this.modalManager.connectModals(opt);
@@ -300,6 +305,10 @@ export class NostrLoginInitializer {
     this.modalManager.onDarkMode(dark);
   };
 
+  public setBannerVisible = (visible: boolean) => {
+    this.bannerManager.setBannerVisible(visible);
+  };
+
   public setAuth = async (o: NostrLoginAuthOptions) => {
     if (!o.type) throw new Error('Invalid auth event');
     if (o.type !== 'login' && o.type !== 'logout' && o.type !== 'signup') throw new Error('Invalid auth event');
@@ -322,7 +331,7 @@ export class NostrLoginInitializer {
   };
 
   public cancelNeedAuth = () => {
-    console.log("cancelNeedAuth");
+    console.log('cancelNeedAuth');
     this.fulfillCustomLaunchPromise();
     this.authNostrService.cancelNostrConnect();
   };
@@ -330,7 +339,7 @@ export class NostrLoginInitializer {
 
 const initializer = new NostrLoginInitializer();
 
-export const { init, launch, logout, setDarkMode, setAuth, cancelNeedAuth } = initializer;
+export const { init, launch, logout, setDarkMode, setBannerVisible, setAuth, cancelNeedAuth } = initializer;
 
 document.addEventListener('nlLogout', logout);
 document.addEventListener('nlLaunch', (event: any) => {

@@ -1,43 +1,29 @@
+// packages/auth/src/modules/AuthNostrService.ts
+// rx-nostr ベースのリレー管理 + NIP-46 RPC 実装
+
 import { localStorageAddAccount, bunkerUrlToInfo, isBunkerUrl, fetchProfile, getBunkerUrl, localStorageRemoveCurrentAccount, createProfile, getIcon } from '../utils';
-import { ConnectionString, Info } from 'nostr-login-components/dist/types/types';
-import { generatePrivateKey, getEventHash, getPublicKey, nip19 } from 'nostr-tools';
+import { ConnectionString, Info } from '@konemono/nostr-login-components/dist/types/types';
+import { generateSecretKey, getPublicKey, getEventHash, nip19 } from 'nostr-tools';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
 import { NostrLoginAuthOptions, Response } from '../types';
-import NDK, { NDKEvent, NDKNip46Signer, NDKRpcResponse, NDKUser, NostrEvent } from '@nostr-dev-kit/ndk';
 import { NostrParams } from './';
 import { EventEmitter } from 'tseep';
 import { Signer } from './Nostr';
 import { Nip44 } from '../utils/nip44';
-import { IframeNostrRpc, Nip46Signer, ReadyListener } from './Nip46';
+import { IframeNostrRpc, Nip46Signer, Nip46Error, ReadyListener, RelayPool, RpcResponse } from './nip46';
 import { PrivateKeySigner } from './Signer';
+import { DEFAULT_NIP46_RELAYS, OUTBOX_RELAYS, NOSTRCONNECT_APPS } from '../const';
+import { fetchNostrJson } from '../utils/nostrJson';
+import { RelayHealthManager } from './RelayHealthManager';
 
-const OUTBOX_RELAYS = ['wss://user.kindpag.es', 'wss://purplepag.es', 'wss://relay.nos.social'];
-const DEFAULT_NOSTRCONNECT_RELAY = 'wss://relay.nsec.app/';
-const NOSTRCONNECT_APPS: ConnectionString[] = [
-  {
-    name: 'Nsec.app',
-    domain: 'nsec.app',
-    canImport: true,
-    img: 'https://nsec.app/assets/favicon.ico',
-    link: 'https://use.nsec.app/<nostrconnect>',
-    relay: 'wss://relay.nsec.app/',
-  },
-  {
-    name: 'Amber',
-    img: 'https://raw.githubusercontent.com/greenart7c3/Amber/refs/heads/master/assets/android-icon.svg',
-    link: '<nostrconnect>',
-    relay: 'wss://relay.nsec.app/',
-  },
-  {
-    name: 'Other key stores',
-    img: '',
-    link: '<nostrconnect>',
-    relay: 'wss://relay.nsec.app/',
-  },
-];
+/** hex 文字列の秘密鍵を生成する (nostr-tools v2 互換) */
+function generatePrivateKey(): string {
+  return bytesToHex(generateSecretKey());
+}
 
 class AuthNostrService extends EventEmitter implements Signer {
-  private ndk: NDK;
-  private profileNdk: NDK;
+  private pool: RelayPool;
+  private profilePool: RelayPool;
   private signer: Nip46Signer | null = null;
   private localSigner: PrivateKeySigner | null = null;
   private params: NostrParams;
@@ -50,6 +36,7 @@ class AuthNostrService extends EventEmitter implements Signer {
   private nostrConnectSecret: string = '';
   private iframe?: HTMLIFrameElement;
   private starterReady?: ReadyListener;
+  private relayHealth: RelayHealthManager;
 
   nip04: {
     encrypt: (pubkey: string, plaintext: string) => Promise<string>;
@@ -63,15 +50,14 @@ class AuthNostrService extends EventEmitter implements Signer {
   constructor(params: NostrParams) {
     super();
     this.params = params;
-    this.ndk = new NDK({
-      enableOutboxModel: false,
-    });
 
-    this.profileNdk = new NDK({
-      enableOutboxModel: true,
-      explicitRelayUrls: OUTBOX_RELAYS,
-    });
-    this.profileNdk.connect();
+    this.pool = new RelayPool();
+
+    this.profilePool = new RelayPool();
+    for (const r of OUTBOX_RELAYS) {
+      this.profilePool.addRelay(r);
+    }
+    // rx-nostr は lazy-keep 戦略により subscription/send 時に自動接続する
 
     this.nip04 = {
       encrypt: this.encrypt04.bind(this),
@@ -81,6 +67,12 @@ class AuthNostrService extends EventEmitter implements Signer {
       encrypt: this.encrypt44.bind(this),
       decrypt: this.decrypt44.bind(this),
     };
+
+    this.relayHealth = new RelayHealthManager({
+      pool: this.pool,
+      getRpc: () => this.signer?.rpc ?? null,
+      getUserInfo: () => this.params.userInfo,
+    });
   }
 
   public isIframe() {
@@ -102,8 +94,37 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public cancelNostrConnect() {
+    console.log('cancelNostrConnect called');
     this.releaseSigner();
+    this.resetNostrConnectKeys();
+
+    // readyCallbackのみ解放
     this.resetAuth();
+
+    // signerPromiseのコールバックを呼んで中断
+    if (this.signerErrCallback) {
+      this.signerErrCallback('cancelled');
+      this.signerErrCallback = undefined;
+    }
+  }
+
+  // キャンセル用のエイリアス（互換性のため）
+  public cancelSignerInit() {
+    this.cancelNostrConnect();
+  }
+
+  /**
+   * signerインスタンスを保持したまま、進行中のRPCリクエストだけキャンセルする。
+   */
+  public cancelPendingRequests() {
+    console.log('cancelPendingRequests called (signer preserved)');
+    if (this.signer && this.signer.rpc) {
+      try {
+        (this.signer.rpc as any).clearPendingRequests?.();
+      } catch (e) {
+        console.warn('Failed to clear pending requests', e);
+      }
+    }
   }
 
   public async nostrConnect(
@@ -113,49 +134,111 @@ class AuthNostrService extends EventEmitter implements Signer {
       link = '',
       iframeUrl = '',
       importConnect = false,
+      customRelays,
     }: {
       domain?: string;
       link?: string;
       importConnect?: boolean;
       iframeUrl?: string;
+      customRelays?: string[];
     } = {},
   ) {
-    relay = relay || DEFAULT_NOSTRCONNECT_RELAY;
+    console.log('[nostrConnect] Called', { relay, domain, link, iframeUrl, importConnect, customRelays });
+
+    // linkのnostrconnect URLからリレーヒントを抽出
+    let linkRelays: string[] = [];
+    if (link) {
+      try {
+        const ncMatch = link.match(/nostrconnect:\/\/[^?]*\?(.*)/);
+        if (ncMatch) {
+          const params = new URLSearchParams(ncMatch[1]);
+          linkRelays = params.getAll('relay');
+        }
+      } catch (e) {
+        console.warn('[nostrConnect] Failed to parse relay hints from link', e);
+      }
+    }
+
+    const relays = customRelays && customRelays.length > 0 ? customRelays : linkRelays.length > 0 ? linkRelays : relay ? [relay] : DEFAULT_NIP46_RELAYS;
 
     const info: Info = {
       authMethod: 'connect',
-      pubkey: '', // unknown yet!
-      signerPubkey: '', // unknown too!
+      pubkey: '',
+      signerPubkey: '',
       sk: this.nostrConnectKey,
       domain: domain,
-      relays: [relay],
+      relays: relays,
       iframeUrl,
     };
 
-    console.log('nostrconnect info', info, link);
+    console.log('[nostrConnect] Created info', info, link);
 
-    // non-iframe flow
-    if (link && !iframeUrl) window.open(link, '_blank', 'width=400,height=700');
+    if (link && !iframeUrl) {
+      console.log('[nostrConnect] Opening Amber');
+      window.open(link, '_blank', 'width=400,height=700');
+    }
 
-    // init nip46 signer
-    await this.initSigner(info, { listen: true });
+    try {
+      console.log('[nostrConnect] Calling initSigner with listen=true');
+      await this.initSigner(info, { listen: true });
 
-    // signer learns the remote pubkey
-    if (!info.pubkey || !info.signerPubkey) throw new Error('Bad remote pubkey');
+      // initSigner が完了するまで待機（signerPromise の完了を待つ）
+      if (this.signerPromise) {
+        console.log('[nostrConnect] Waiting for signerPromise to complete');
+        await this.signerPromise;
+        console.log('[nostrConnect] signerPromise completed');
+      }
+    } catch (e) {
+      console.error('[nostrConnect] Failed to initialize signer:', e);
+      throw new Error(`Connection failed: ${e instanceof Error ? e.message : 'Unknown error'}`);
+    }
 
-    info.bunkerUrl = `bunker://${info.signerPubkey}?relay=${relay}`;
+    console.log('[nostrConnect] Checking pubkeys', { pubkey: info.pubkey, signerPubkey: info.signerPubkey });
 
-    // callback
-    if (!importConnect) this.onAuth('login', info);
+    if (!info.pubkey || !info.signerPubkey) {
+      console.error('[nostrConnect] Missing pubkeys after initialization');
+      throw new Error('Failed to get pubkey from signer');
+    }
 
+    const relayParams = relays.map(r => `relay=${encodeURIComponent(r)}`).join('&');
+    info.bunkerUrl = `bunker://${info.signerPubkey}?${relayParams}`;
+    console.log('[nostrConnect] Generated bunkerUrl', info.bunkerUrl);
+
+    if (!importConnect) {
+      console.log('[nostrConnect] Calling onAuth');
+      this.onAuth('login', info);
+    }
+
+    // 接続成功後にkey/secretをリセット（次回のモーダル表示で新規生成される）
+    this.resetNostrConnectKeys();
+
+    console.log('[nostrConnect] Completed successfully');
     return info;
   }
 
-  public async createNostrConnect(relay?: string) {
-    this.nostrConnectKey = generatePrivateKey();
-    this.nostrConnectSecret = Math.random().toString(36).substring(7);
+  public async createNostrConnect(relays: string[]) {
+    this.ensureNostrConnectKeys();
+    return this.buildNostrConnectUrl(relays);
+  }
 
-    const pubkey = getPublicKey(this.nostrConnectKey);
+  /**
+   * key/secret が未生成なら新規生成する。既存なら再利用。
+   * モーダル表示中にリレーが変更されても key/secret は維持される。
+   */
+  private ensureNostrConnectKeys() {
+    if (!this.nostrConnectKey) {
+      this.nostrConnectKey = generatePrivateKey();
+    }
+    if (!this.nostrConnectSecret) {
+      this.nostrConnectSecret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    }
+  }
+
+  /**
+   * 現在の key/secret を使って nostrconnect:// URL を構築する。
+   */
+  private async buildNostrConnectUrl(relays: string[]): Promise<string> {
+    const pubkey = getPublicKey(hexToBytes(this.nostrConnectKey));
     const meta = {
       name: encodeURIComponent(document.location.host),
       url: encodeURIComponent(document.location.origin),
@@ -163,56 +246,83 @@ class AuthNostrService extends EventEmitter implements Signer {
       perms: encodeURIComponent(this.params.optionsModal.perms || ''),
     };
 
-    return `nostrconnect://${pubkey}?image=${meta.icon}&url=${meta.url}&name=${meta.name}&perms=${meta.perms}&secret=${this.nostrConnectSecret}${relay ? `&relay=${relay}` : ''}`;
+    const relayParams = relays.map(r => `&relay=${encodeURIComponent(r)}`).join('');
+    return `nostrconnect://${pubkey}?image=${meta.icon}&url=${meta.url}&name=${meta.name}&perms=${meta.perms}&secret=${this.nostrConnectSecret}${relayParams}`;
   }
 
-  public async getNostrConnectServices(): Promise<[string, ConnectionString[]]> {
-    const nostrconnect = await this.createNostrConnect();
+  /**
+   * nostrconnect セッションをリセットし、key/secret を再生成可能にする。
+   */
+  public resetNostrConnectKeys() {
+    this.nostrConnectKey = '';
+    this.nostrConnectSecret = '';
+  }
 
-    // copy defaults
-    const apps = NOSTRCONNECT_APPS.map(a => ({ ...a }));
-    // if (this.params.optionsModal.dev) {
-    //   apps.push({
-    //     name: 'Dev.Nsec.app',
-    //     domain: 'new.nsec.app',
-    //     canImport: true,
-    //     img: 'https://new.nsec.app/assets/favicon.ico',
-    //     link: 'https://dev.nsec.app/<nostrconnect>',
-    //     relay: 'wss://relay.nsec.app/',
-    //   });
-    // }
+  public async getNostrConnectServices(customRelays?: string[], onUpdate?: (apps: ConnectionString[]) => void): Promise<[string, ConnectionString[]]> {
+    const defaultRelays = customRelays && customRelays.length > 0 ? customRelays : DEFAULT_NIP46_RELAYS;
+    // ベースURLにリレーヒントを含める
+    const nostrconnect = await this.createNostrConnect(defaultRelays);
 
+    const apps: ConnectionString[] = NOSTRCONNECT_APPS.map(a => ({ ...a }));
+
+    // Build initial list: https services are 'loading', others are immediately available
     for (const a of apps) {
-      let relay = DEFAULT_NOSTRCONNECT_RELAY;
       if (a.link.startsWith('https://')) {
-        let domain = a.domain || new URL(a.link).hostname;
-        try {
-          const info = await (await fetch(`https://${domain}/.well-known/nostr.json`)).json();
-          const pubkey = info.names['_'];
-          const relays = info.nip46[pubkey] as string[];
-          if (relays && relays.length) relay = relays[0];
-          a.iframeUrl = info.nip46.iframe_url || '';
-        } catch (e) {
-          console.log('Bad app info', e, a);
-        }
-      }
-      const nc = nostrconnect + '&relay=' + relay;
-      if (a.iframeUrl) {
-        // pass plain nc url for iframe-based flow
-        a.link = nc;
+        a.available = 'loading';
+        // nostrconnect URL にはすでにリレーヒントが含まれている
+        a.link = nostrconnect;
       } else {
-        // we will open popup ourselves
-        a.link = a.link.replace('<nostrconnect>', nc);
+        a.available = true;
+        a.link = a.link.replace('<nostrconnect>', nostrconnect);
       }
     }
 
+    // Notify caller with initial state (services visible immediately)
+    if (onUpdate) onUpdate([...apps.map(a => ({ ...a }))]);
+
+    // Fetch nostr.json for each service that needs it, update individually
+    const fetchPromises = apps
+      .filter(a => a.available === 'loading')
+      .map(async a => {
+        const domain = a.domain || '';
+        try {
+          const info = await fetchNostrJson(domain);
+          const pubkey = info.names['_'];
+          const fetchedRelays = info.nip46[pubkey] as string[];
+          a.iframeUrl = info.nip46.iframe_url || '';
+          // サービス固有のリレーがあればURLを再構築
+          if (fetchedRelays && fetchedRelays.length && (!customRelays || customRelays.length === 0)) {
+            a.link = this.replaceRelayHints(a.iframeUrl ? nostrconnect : a.link, fetchedRelays);
+          } else if (a.iframeUrl) {
+            a.link = nostrconnect;
+          }
+          a.available = true;
+        } catch (e) {
+          console.log('Service unavailable', domain, e);
+          a.available = false;
+        }
+        if (onUpdate) onUpdate([...apps.map(x => ({ ...x }))]);
+      });
+
+    await Promise.all(fetchPromises);
+
     return [nostrconnect, apps];
+  }
+
+  private replaceRelayHints(nostrconnectUrl: string, newRelays: string[]): string {
+    // 文字列操作でrelay=パラメータだけを置換（searchParams経由の再エンコードを回避）
+    const [base, query] = nostrconnectUrl.split('?');
+    const params = (query || '').split('&').filter(p => !p.startsWith('relay='));
+    for (const r of newRelays) {
+      params.push(`relay=${encodeURIComponent(r)}`);
+    }
+    return `${base}?${params.join('&')}`;
   }
 
   public async localSignup(name: string, sk?: string) {
     const signup = !sk;
     sk = sk || generatePrivateKey();
-    const pubkey = getPublicKey(sk);
+    const pubkey = getPublicKey(hexToBytes(sk));
     const info: Info = {
       pubkey,
       sk,
@@ -227,18 +337,16 @@ class AuthNostrService extends EventEmitter implements Signer {
     this.releaseSigner();
     this.localSigner = new PrivateKeySigner(info.sk!);
 
-    if (signup) await createProfile(info, this.profileNdk, this.localSigner, this.params.optionsModal.signupRelays, this.params.optionsModal.outboxRelays);
+    if (signup) await createProfile(info, this.profilePool, this.localSigner, this.params.optionsModal.signupRelays, this.params.optionsModal.outboxRelays);
 
     this.onAuth(signup ? 'signup' : 'login', info);
   }
 
   public prepareImportUrl(url: string) {
-    // for OTP we choose interactive import
     if (this.params.userInfo?.authMethod === 'otp') return url + '&import=true';
 
-    // for local we export our existing key
     if (!this.localSigner || this.params.userInfo?.authMethod !== 'local') throw new Error('Most be local keys');
-    return url + '#import=' + nip19.nsecEncode(this.localSigner.privateKey!);
+    return url + '#import=' + nip19.nsecEncode(hexToBytes(this.localSigner.privateKey!));
   }
 
   public async importAndConnect(cs: ConnectionString) {
@@ -247,14 +355,10 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     const info = await this.nostrConnect(relay, { domain, link, importConnect: true, iframeUrl });
 
-    // logout to remove local keys from storage
-    // but keep the connect signer
     await this.logout(/*keepSigner*/ true);
 
-    // release local one
     this.localSigner = null;
 
-    // notify app that we've switched to 'connect' keys
     this.onAuth('login', info);
   }
 
@@ -275,54 +379,96 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public async setConnect(info: Info) {
     this.releaseSigner();
-    await this.startAuth();
-    await this.initSigner(info);
-    this.onAuth('login', info);
-    await this.endAuth();
+
+    try {
+      await this.startAuth();
+      await this.initSigner(info, { connect: true });
+
+      // signerが正しく初期化されたか確認
+      if (!info.pubkey || !info.signerPubkey) {
+        throw new Error('Failed to initialize signer: missing pubkey');
+      }
+
+      this.onAuth('login', info);
+      await this.endAuth();
+    } catch (e) {
+      console.error('Failed to set connect:', e);
+      this.resetAuth();
+      this.releaseSigner();
+      throw e;
+    }
   }
 
   public async createAccount(nip05: string) {
     const [name, domain] = nip05.split('@');
 
-    // bunker's own url
     const bunkerUrl = await getBunkerUrl(`_@${domain}`, this.params.optionsModal);
     console.log("create account bunker's url", bunkerUrl);
 
-    // parse bunker url and generate local nsec
     const info = bunkerUrlToInfo(bunkerUrl);
     if (!info.signerPubkey) throw new Error('Bad bunker url');
 
     const eventToAddAccount = Boolean(this.params.userInfo);
 
-    // init signer to talk to the bunker (not the user!)
     await this.initSigner(info, { eventToAddAccount });
 
     const userPubkey = await this.signer!.createAccount2({ bunkerPubkey: info.signerPubkey!, name, domain, perms: this.params.optionsModal.perms });
 
     return {
       bunkerUrl: `bunker://${userPubkey}?relay=${info.relays?.[0]}`,
-      sk: info.sk, // reuse the same local key
+      sk: info.sk,
     };
   }
 
   private releaseSigner() {
+    console.log('releaseSigner called');
+    // RPC pending requestsをクリア
+    if (this.signer && this.signer.rpc) {
+      try {
+        (this.signer.rpc as any).clearPendingRequests?.();
+      } catch (e) {
+        console.warn('Failed to clear pending requests', e);
+      }
+      // RPC subscriptionを停止
+      try {
+        (this.signer.rpc as any).stop?.();
+      } catch (e) {
+        console.warn('Failed to stop RPC subscription', e);
+      }
+    }
+
+    // signerを削除
     this.signer = null;
-    this.signerErrCallback?.('cancelled');
+
+    // signerPromiseのコールバックを呼んで中断
+    if (this.signerErrCallback) {
+      this.signerErrCallback('cancelled');
+      this.signerErrCallback = undefined;
+    }
+
     this.localSigner = null;
 
-    // disconnect from signer relays
-    for (const r of this.ndk.pool.relays.keys()) {
-      this.ndk.pool.removeRelay(r);
-    }
+    // relayから切断
+    this.pool.removeAllRelays();
+
+    // signerPromiseをリセット
+    this.signerPromise = undefined;
   }
 
   public async logout(keepSigner = false) {
+    // NIP-46 logout を送信（signer が session を削除）
+    if (this.signer && !keepSigner) {
+      try {
+        await this.signer.logout();
+      } catch (e) {
+        console.warn('NIP-46 logout RPC failed (non-fatal):', e);
+      }
+    }
+
     if (!keepSigner) this.releaseSigner();
 
-    // move current to recent
     localStorageRemoveCurrentAccount();
 
-    // notify everyone
     this.onAuth('logout');
 
     this.emit('updateAccounts');
@@ -341,34 +487,28 @@ class AuthNostrService extends EventEmitter implements Signer {
   public exportKeys() {
     if (!this.params.userInfo) return '';
     if (this.params.userInfo.authMethod !== 'local') return '';
-    return nip19.nsecEncode(this.params.userInfo.sk!);
+    return nip19.nsecEncode(hexToBytes(this.params.userInfo.sk!));
   }
 
   private onAuth(type: 'login' | 'signup' | 'logout', info: Info | null = null) {
     if (type !== 'logout' && !info) throw new Error('No user info in onAuth');
 
-    // make sure we emulate logout first
     if (info && this.params.userInfo && (info.pubkey !== this.params.userInfo.pubkey || info.authMethod !== this.params.userInfo.authMethod)) {
       const event = new CustomEvent('nlAuth', { detail: { type: 'logout' } });
       console.log('nostr-login auth', event.detail);
-      document.dispatchEvent(event)
+      document.dispatchEvent(event);
     }
 
     this.setUserInfo(info);
 
     if (info) {
-      // async profile fetch
-      fetchProfile(info, this.profileNdk).then(p => {
+      fetchProfile(info, this.profilePool).then(p => {
         if (this.params.userInfo !== info) return;
 
         const userInfo = {
           ...this.params.userInfo,
           picture: p?.image || p?.picture,
           name: p?.name || p?.displayName || p?.nip05 || nip19.npubEncode(info.pubkey),
-          // NOTE: do not overwrite info.nip05 with the one from profile!
-          // info.nip05 refers to nip46 provider,
-          // profile.nip05 is just a fancy name that user has chosen
-          // nip05: p?.nip05
         };
 
         this.setUserInfo(userInfo);
@@ -383,7 +523,6 @@ class AuthNostrService extends EventEmitter implements Signer {
       };
 
       if (type === 'logout') {
-        // reset
         if (this.iframe) this.iframe.remove();
         this.iframe = undefined;
       } else {
@@ -391,7 +530,7 @@ class AuthNostrService extends EventEmitter implements Signer {
         options.name = info!.name;
 
         if (info!.sk) {
-          options.localNsec = nip19.nsecEncode(info!.sk);
+          options.localNsec = nip19.nsecEncode(hexToBytes(info!.sk));
         }
 
         if (info!.relays) {
@@ -420,12 +559,10 @@ class AuthNostrService extends EventEmitter implements Signer {
   private async createIframe(iframeUrl?: string) {
     if (!iframeUrl) return undefined;
 
-    // ensure iframe
     const url = new URL(iframeUrl);
     const domain = url.hostname;
     let iframe: HTMLIFrameElement | undefined;
 
-    // one iframe per domain
     const did = domain.replaceAll('.', '-');
     const id = '__nostr-login-worker-iframe-' + did;
     iframe = document.querySelector(`#${id}`) as HTMLIFrameElement;
@@ -436,45 +573,24 @@ class AuthNostrService extends EventEmitter implements Signer {
       iframe.setAttribute('height', '0');
       iframe.setAttribute('border', '0');
       iframe.style.display = 'none';
-      // iframe.setAttribute('sandbox', 'allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts');
       iframe.id = id;
       document.body.append(iframe);
     }
 
-    // wait until loaded
     iframe.setAttribute('src', iframeUrl);
 
-    // we start listening right now to avoid races
-    // with 'load' event below
     const ready = new ReadyListener(['workerReady', 'workerError'], url.origin);
 
     await new Promise(ok => {
       iframe!.addEventListener('load', ok);
     });
 
-    // now make sure the iframe is ready,
-    // timeout timer starts here
     const r = await ready.wait();
-
-    // FIXME wait until the iframe is ready to accept requests,
-    // maybe it should send us some message?
 
     console.log('nostr-login iframe ready', iframeUrl, r);
 
     return { iframe, port: r[1] as MessagePort };
   }
-
-  // private async getIframeUrl(domain?: string) {
-  //   if (!domain) return '';
-  //   try {
-  //     const r = await fetch(`https://${domain}/.well-known/nostr.json`);
-  //     const data = await r.json();
-  //     return data.nip46?.iframe_url || '';
-  //   } catch (e) {
-  //     console.log('failed to fetch iframe url', e, domain);
-  //     return '';
-  //   }
-  // }
 
   public async sendNeedAuth() {
     const [nostrconnect] = await this.getNostrConnectServices();
@@ -488,32 +604,36 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public async startAuth() {
-    console.log("startAuth");
-    if (this.readyCallback) throw new Error('Already started');
+    console.log('startAuth');
+    if (this.readyCallback) {
+      console.log('startAuth: previous auth still active, cancelling it first');
+      this.cancelNostrConnect();
+    }
 
-    // start the new promise
     this.readyPromise = new Promise<void>(ok => (this.readyCallback = ok));
   }
 
   public async endAuth() {
     console.log('endAuth', this.params.userInfo);
     if (this.params.userInfo && this.params.userInfo.iframeUrl) {
-      // create iframe
       const { iframe, port } = (await this.createIframe(this.params.userInfo.iframeUrl)) || {};
       this.iframe = iframe;
       if (!this.iframe || !port) return;
 
-      // assign iframe to RPC object
       (this.signer!.rpc as IframeNostrRpc).setWorkerIframePort(port);
     }
 
-    this.readyCallback!();
-    this.readyCallback = undefined;
+    if (this.readyCallback) {
+      this.readyCallback();
+      this.readyCallback = undefined;
+    }
   }
 
   public resetAuth() {
-    if (this.readyCallback) this.readyCallback();
-    this.readyCallback = undefined;
+    if (this.readyCallback) {
+      this.readyCallback();
+      this.readyCallback = undefined;
+    }
   }
 
   private async listen(info: Info) {
@@ -528,86 +648,93 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public async initSigner(info: Info, { listen = false, connect = false, eventToAddAccount = false } = {}) {
-    // mutex
+    // 既存のsignerPromiseがあれば待機
     if (this.signerPromise) {
       try {
         await this.signerPromise;
-      } catch {}
+      } catch (e) {
+        if (e !== 'cancelled') {
+          console.error('Previous signer promise failed:', e);
+        }
+      }
     }
 
-    // we remove support for iframe from nip05 and bunker-url methods,
-    // only nostrconnect flow will use it.
-    // info.iframeUrl = info.iframeUrl || (await this.getIframeUrl(info.domain));
     console.log('initSigner info', info);
 
-    // start listening for the ready signal
     const iframeOrigin = info.iframeUrl ? new URL(info.iframeUrl!).origin : undefined;
     if (iframeOrigin) this.starterReady = new ReadyListener(['starterDone', 'starterError'], iframeOrigin);
 
-    // notify modals so they could show the starter iframe,
-    // FIXME shouldn't this come from nostrconnect service list?
     this.emit('onIframeUrl', info.iframeUrl);
 
     this.signerPromise = new Promise<void>(async (ok, err) => {
-      this.signerErrCallback = err;
+      this.signerErrCallback = error => {
+        console.log('Signer initialization cancelled or failed:', error);
+        err(error);
+      };
+
       try {
-        // pre-connect if we're creating the connection (listen|connect) or
-        // not iframe mode
         if (info.relays && !info.iframeUrl) {
           for (const r of info.relays) {
-            this.ndk.addExplicitRelay(r, undefined);
+            this.pool.addRelay(r);
           }
         }
 
-        // wait until we connect, otherwise
-        // signer won't start properly
-        await this.ndk.connect();
+        // rx-nostr は lazy-keep 戦略で subscribe/send 時に自動接続する
 
-        // create and prepare the signer
         const localSigner = new PrivateKeySigner(info.sk!);
-        this.signer = new Nip46Signer(this.ndk, localSigner, info.signerPubkey!, iframeOrigin);
+        this.signer = new Nip46Signer(this.pool, localSigner, info.signerPubkey!, iframeOrigin);
 
-        // we should notify the banner the same way as
-        // the onAuthUrl does
-        this.signer.on(`iframeRestart`, async () => {
+        this.signer.on('iframeRestart', async () => {
           const iframeUrl = info.iframeUrl + (info.iframeUrl!.includes('?') ? '&' : '?') + 'pubkey=' + info.pubkey + '&rebind=' + localSigner.pubkey;
           this.emit('iframeRestart', { pubkey: info.pubkey, iframeUrl });
         });
 
-        // OAuth flow
-        // if (!listen) {
         this.signer.on('authUrl', (url: string) => {
           console.log('nostr login auth url', url);
-
-          // notify our UI
           this.emit('onAuthUrl', { url, iframeUrl: info.iframeUrl, eventToAddAccount });
         });
-        // }
 
         if (listen) {
-          // nostrconnect: flow
-          // wait for the incoming message from signer
           await this.listen(info);
         } else if (connect) {
-          // bunker: flow
-          // send 'connect' message to signer
           await this.connect(info, this.params.optionsModal.perms);
         } else {
-          // provide saved pubkey as a hint
           await this.signer!.initUserPubkey(info.pubkey);
         }
 
-        // ensure, we're using it in callbacks above
-        // and expect info to be valid after this call
-        info.pubkey = this.signer!.userPubkey;
-        // learned after nostrconnect flow
-        info.signerPubkey = this.signer!.remotePubkey;
+        // NIP-46 Spec: 接続確立後に switch_relays を即時送信（should、非致命的）
+        try {
+          const newRelays = await this.signer!.switchRelays();
+          if (newRelays && newRelays.length > 0) {
+            // 一時的にリレーゼロにならないよう、先に追加してから削除
+            const oldRelays = this.pool.relayUrls;
+            for (const r of newRelays) {
+              this.pool.addRelay(r);
+            }
+            // 古いリレーを削除（新規に含まれないものを除外）
+            for (const r of oldRelays) {
+              if (!newRelays.includes(r)) {
+                this.pool.removeRelay(r);
+              }
+            }
+            this.signer!.rpc.resubscribe();
+          }
+        } catch (e) {
+          console.warn('NIP-46 switch_relays failed (non-fatal):', e);
+        }
 
+        info.pubkey = this.signer!.userPubkey as string;
+        info.signerPubkey = this.signer!.bunkerPubkey;
+
+        console.log('Signer initialized successfully. User pubkey:', info.pubkey, 'Signer pubkey:', info.signerPubkey);
+
+        // コールバックをクリア（正常終了したので不要）
+        this.signerErrCallback = undefined;
         ok();
       } catch (e) {
-        console.log('initSigner failure', e);
-        // make sure signer isn't set
+        console.error('initSigner failure', e);
         this.signer = null;
+        this.signerErrCallback = undefined;
         err(e);
       }
     });
@@ -617,7 +744,14 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public async authNip46(
     type: 'login' | 'signup',
-    { name, bunkerUrl, sk = '', domain = '', iframeUrl = '' }: { name: string; bunkerUrl: string; sk?: string; domain?: string; iframeUrl?: string },
+    {
+      name,
+      bunkerUrl,
+      sk = '',
+      domain = '',
+      iframeUrl = '',
+      customRelays,
+    }: { name: string; bunkerUrl: string; sk?: string; domain?: string; iframeUrl?: string; customRelays?: string[] },
   ) {
     try {
       const info = bunkerUrlToInfo(bunkerUrl, sk);
@@ -629,7 +763,11 @@ class AuthNostrService extends EventEmitter implements Signer {
       if (domain) info.domain = domain;
       if (iframeUrl) info.iframeUrl = iframeUrl;
 
-      // console.log('nostr login auth info', info);
+      // カスタムリレーが指定されていれば使用する
+      if ((!info.relays || info.relays.length === 0) && customRelays && customRelays.length > 0) {
+        info.relays = customRelays;
+      }
+
       if (!info.signerPubkey || !info.sk || !info.relays?.[0]) {
         throw new Error(`Bad bunker url ${bunkerUrl}`);
       }
@@ -637,40 +775,105 @@ class AuthNostrService extends EventEmitter implements Signer {
       const eventToAddAccount = Boolean(this.params.userInfo);
       console.log('authNip46', type, info);
 
-      // updates the info
       await this.initSigner(info, { connect: true, eventToAddAccount });
 
-      // callback
       this.onAuth(type, info);
     } catch (e) {
-      console.log('nostr login auth failed', e);
-      // make ure it's closed
-      // this.popupManager.closePopup();
+      console.error('nostr login auth failed', e);
       throw e;
     }
   }
 
   public async signEvent(event: any) {
     if (this.localSigner) {
-      event.pubkey = getPublicKey(this.localSigner.privateKey!);
+      event.pubkey = this.localSigner.pubkey;
       event.id = getEventHash(event);
       event.sig = await this.localSigner.sign(event);
-    } else {
-      event.pubkey = this.signer?.remotePubkey;
-      event.id = getEventHash(event);
-      event.sig = await this.signer?.sign(event);
+      console.log('signed (local)', { event });
+      return event;
     }
-    console.log('signed', { event });
-    return event;
+
+    // NIP-46 署名: リトライ付き
+    const maxRetries = 2;
+    let lastError: any;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (!this.signer) {
+          throw new Error('Signer is not initialized. Please reconnect.');
+        }
+        await this.ensureRelayConnection();
+        event.pubkey = this.signer.userPubkey;
+        event.id = getEventHash(event);
+        const signedResult = await this.signer?.sign(event);
+        // signerが返した完全なsigned eventがあればpubkey/id/sigを採用
+        if (typeof signedResult === 'object' && signedResult.sig) {
+          event.pubkey = signedResult.pubkey || event.pubkey;
+          event.id = signedResult.id || event.id;
+          event.sig = signedResult.sig;
+        } else {
+          event.sig = signedResult;
+        }
+        console.log('signed', { event, attempt });
+        return event;
+      } catch (e) {
+        lastError = e;
+
+        const isSignerRejected = e instanceof Nip46Error && e.code === 'SIGNER_REJECTED';
+        const isCancelled = e instanceof Error && (e.message === 'Cancelled by user' || e.message === 'cancelled');
+
+        if (attempt < maxRetries && !isSignerRejected && !isCancelled) {
+          console.warn(`signEvent attempt ${attempt + 1}/${maxRetries + 1} failed, retrying...`, e);
+          try {
+            await this.forceReconnect();
+          } catch (reconnectErr) {
+            console.warn('forceReconnect failed during retry, will try sign anyway', reconnectErr);
+          }
+          continue;
+        }
+        break;
+      }
+    }
+    throw lastError;
+  }
+
+  /**
+   * 強制的にリレーに再接続し、subscriptionを再開する。
+   * RelayHealthManager に委譲。
+   */
+  private async forceReconnect() {
+    return this.relayHealth.forceReconnect();
+  }
+
+  private async ensureRelayConnection() {
+    return this.relayHealth.ensureRelayConnection();
+  }
+
+  /**
+   * リレープールが空なら保存済みリレーまたはデフォルトリレーを追加する
+   */
+  private ensureRelaysInPool() {
+    this.relayHealth.ensureRelaysInPool();
+  }
+
+  /**
+   * subscriptionを再開する。
+   */
+  private async ensureSubscription() {
+    this.relayHealth.ensureSubscription();
   }
 
   private async codec_call(method: string, pubkey: string, param: string) {
     return new Promise<string>((resolve, reject) => {
-      this.signer!.rpc.sendRequest(this.signer!.remotePubkey!, method, [pubkey, param], 24133, (response: NDKRpcResponse) => {
+      this.signer!.rpc.sendRequest(this.signer!.bunkerPubkey!, method, [pubkey, param], 24133, (response: RpcResponse) => {
         if (!response.error) {
           resolve(response.result);
         } else {
-          reject(response.error);
+          if (response.error.includes('timeout') || response.error === 'Request timeout') {
+            reject(new Nip46Error(response.error, 'TIMEOUT'));
+          } else {
+            reject(new Nip46Error(response.error, 'SIGNER_REJECTED'));
+          }
         }
       });
     });
@@ -678,40 +881,34 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public async encrypt04(pubkey: string, plaintext: string) {
     if (this.localSigner) {
-      return this.localSigner.encrypt(new NDKUser({ pubkey }), plaintext);
-    } else {
-      return this.signer!.encrypt(new NDKUser({ pubkey }), plaintext);
+      return this.localSigner.encrypt({ pubkey }, plaintext);
     }
+    await this.ensureRelayConnection();
+    return this.signer!.encrypt(pubkey, plaintext);
   }
 
   public async decrypt04(pubkey: string, ciphertext: string) {
     if (this.localSigner) {
-      return this.localSigner.decrypt(new NDKUser({ pubkey }), ciphertext);
-    } else {
-      // decrypt is broken in ndk v2.3.1, and latest
-      // ndk v2.8.1 doesn't allow to override connect easily,
-      // so we reimplement and fix decrypt here as a temporary fix
-
-      return this.codec_call('nip04_decrypt', pubkey, ciphertext);
+      return this.localSigner.decrypt({ pubkey }, ciphertext);
     }
+    await this.ensureRelayConnection();
+    return this.signer!.decrypt(pubkey, ciphertext);
   }
 
   public async encrypt44(pubkey: string, plaintext: string) {
     if (this.localSigner) {
       return this.nip44Codec.encrypt(this.localSigner.privateKey!, pubkey, plaintext);
-    } else {
-      // no support of nip44 in ndk yet
-      return this.codec_call('nip44_encrypt', pubkey, plaintext);
     }
+    await this.ensureRelayConnection();
+    return this.signer!.nip44Encrypt(pubkey, plaintext);
   }
 
   public async decrypt44(pubkey: string, ciphertext: string) {
     if (this.localSigner) {
       return this.nip44Codec.decrypt(this.localSigner.privateKey!, pubkey, ciphertext);
-    } else {
-      // no support of nip44 in ndk yet
-      return this.codec_call('nip44_decrypt', pubkey, ciphertext);
     }
+    await this.ensureRelayConnection();
+    return this.signer!.nip44Decrypt(pubkey, ciphertext);
   }
 }
 

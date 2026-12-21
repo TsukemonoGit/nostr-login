@@ -1,13 +1,14 @@
-import { Info, RecentType } from 'nostr-login-components/dist/types/types';
-import NDK, { NDKEvent, NDKRelaySet, NDKSigner, NDKUser } from '@nostr-dev-kit/ndk';
-import { generatePrivateKey } from 'nostr-tools';
+import { Info, RecentType } from '@konemono/nostr-login-components/dist/types/types';
+import { generateSecretKey, finalizeEvent } from 'nostr-tools';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
 import { NostrLoginOptions } from '../types';
+import { RelayPool } from '../modules/nip46';
+import { PrivateKeySigner } from '../modules/Signer';
 
 const LOCAL_STORE_KEY = '__nostrlogin_nip46';
 const LOGGED_IN_ACCOUNTS = '__nostrlogin_accounts';
 const RECENT_ACCOUNTS = '__nostrlogin_recent';
-const OUTBOX_RELAYS = ['wss://purplepag.es', 'wss://relay.nos.social', 'wss://user.kindpag.es', 'wss://relay.damus.io', 'wss://nos.lol'];
-const DEFAULT_SIGNUP_RELAYS = ['wss://relay.damus.io/', 'wss://nos.lol/', 'wss://relay.primal.net/'];
+import { OUTBOX_RELAYS, DEFAULT_SIGNUP_RELAYS } from '../const';
 
 export const localStorageSetItem = (key: string, value: string) => {
   localStorage.setItem(key, value);
@@ -29,12 +30,33 @@ export const localStorageRemoveItem = (key: string) => {
   localStorage.removeItem(key);
 };
 
-export const fetchProfile = async (info: Info, profileNdk: NDK) => {
-  const user = new NDKUser({ pubkey: info.pubkey });
+export const fetchProfile = async (info: Info, profilePool: RelayPool): Promise<any> => {
+  // RelayPool (rx-nostr) で kind:0 を取得する
+  const pubkey = info.pubkey;
+  if (!pubkey) return null;
 
-  user.ndk = profileNdk;
+  return new Promise<any>(resolve => {
+    let found = false;
+    const timeout = setTimeout(() => {
+      if (!found) {
+        unsub();
+        resolve(null);
+      }
+    }, 8000);
 
-  return await user.fetchProfile();
+    const unsub = profilePool.subscribeOnce({ kinds: [0], authors: [pubkey], limit: 1 }, (event: any) => {
+      if (found) return;
+      found = true;
+      clearTimeout(timeout);
+      unsub();
+      try {
+        const profile = JSON.parse(event.content);
+        resolve(profile);
+      } catch {
+        resolve(null);
+      }
+    });
+  });
 };
 
 export const prepareSignupRelays = (signupRelays?: string) => {
@@ -46,44 +68,55 @@ export const prepareSignupRelays = (signupRelays?: string) => {
   return relays;
 };
 
-export const createProfile = async (info: Info, profileNdk: NDK, signer: NDKSigner, signupRelays?: string, outboxRelays?: string[]) => {
+export const createProfile = async (info: Info, profilePool: RelayPool, signer: PrivateKeySigner, signupRelays?: string, outboxRelays?: string[]) => {
   const meta = {
     name: info.name,
   };
 
-  const profileEvent = new NDKEvent(profileNdk, {
-    kind: 0,
-    created_at: Math.floor(Date.now() / 1000),
-    pubkey: info.pubkey,
-    content: JSON.stringify(meta),
-    tags: [],
-  });
-  if (window.location.hostname) profileEvent.tags.push(['client', window.location.hostname]);
+  const profileTags: string[][] = [];
+  if (window.location.hostname) profileTags.push(['client', window.location.hostname]);
 
-  const relaysEvent = new NDKEvent(profileNdk, {
-    kind: 10002,
-    created_at: Math.floor(Date.now() / 1000),
-    pubkey: info.pubkey,
-    content: '',
-    tags: [],
-  });
+  const profileEvent = finalizeEvent(
+    {
+      kind: 0,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: profileTags,
+      content: JSON.stringify(meta),
+    },
+    hexToBytes(signer.privateKey),
+  );
 
-  const relays = prepareSignupRelays(signupRelays)
-  for (const r of relays) {
-    relaysEvent.tags.push(['r', r]);
-  }
+  const relays = prepareSignupRelays(signupRelays);
+  const relayTags: string[][] = relays.map(r => ['r', r]);
 
-  await profileEvent.sign(signer);
+  const relaysEvent = finalizeEvent(
+    {
+      kind: 10002,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: relayTags,
+      content: '',
+    },
+    hexToBytes(signer.privateKey),
+  );
+
   console.log('signed profile', profileEvent);
-  await relaysEvent.sign(signer);
   console.log('signed relays', relaysEvent);
 
   const outboxRelaysFinal = outboxRelays && outboxRelays.length ? outboxRelays : OUTBOX_RELAYS;
 
-  await profileEvent.publish(NDKRelaySet.fromRelayUrls(outboxRelaysFinal, profileNdk));
-  console.log('published profile', profileEvent);
-  await relaysEvent.publish(NDKRelaySet.fromRelayUrls(outboxRelaysFinal, profileNdk));
-  console.log('published relays', relaysEvent);
+  // rx-nostr 経由で発行
+  try {
+    await profilePool.publishToRelays(profileEvent as any, outboxRelaysFinal);
+    console.log('published profile to outbox relays');
+  } catch (e) {
+    console.warn('createProfile: failed to publish profile', e);
+  }
+  try {
+    await profilePool.publishToRelays(relaysEvent as any, outboxRelaysFinal);
+    console.log('published relays to outbox relays');
+  } catch (e) {
+    console.warn('createProfile: failed to publish relays event', e);
+  }
 };
 
 export const bunkerUrlToInfo = (bunkerUrl: string, sk = ''): Info => {
@@ -92,7 +125,7 @@ export const bunkerUrlToInfo = (bunkerUrl: string, sk = ''): Info => {
   return {
     pubkey: '',
     signerPubkey: url.hostname || url.pathname.split('//')[1],
-    sk: sk || generatePrivateKey(),
+    sk: sk || bytesToHex(generateSecretKey()),
     relays: url.searchParams.getAll('relay'),
     token: url.searchParams.get('secret') || '',
     authMethod: 'connect',
@@ -235,10 +268,8 @@ export const localStorageRemoveCurrentAccount = () => {
   const recentUser: RecentType = { ...user };
 
   // make sure session keys are dropped
-  // @ts-ignore
-  delete recentUser['sk'];
-  // @ts-ignore
-  delete recentUser['otpData'];
+  delete (recentUser as Record<string, unknown>)['sk'];
+  delete (recentUser as Record<string, unknown>)['otpData'];
 
   // get accounts and recent
   const loggedInAccounts: Info[] = localStorageGetItem(LOGGED_IN_ACCOUNTS) || [];

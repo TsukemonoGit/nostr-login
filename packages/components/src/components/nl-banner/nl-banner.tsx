@@ -12,6 +12,7 @@ export class NlBanner {
   @Prop({ mutable: true }) hiddenMode: boolean = false;
   @Prop() titleBanner: string = '';
   @Prop({ mutable: true }) isOpen: boolean = false;
+  @Prop() bannerPosition: 'top' | 'center' | 'bottom' = 'center';
 
   @Prop() isLoading: boolean = false;
   @Prop() notify: BannerNotify | null = null;
@@ -25,13 +26,14 @@ export class NlBanner {
   @State() url: string = '';
   @State() isOpenConfirm: boolean = false;
 
-  @Event() handleNotifyConfirmBanner: EventEmitter<string>;
-  @Event() handleNotifyConfirmBannerIframe: EventEmitter<string>;
-  @Event() handleLoginBanner: EventEmitter<string>;
-  @Event() handleLogoutBanner: EventEmitter<string>;
-  @Event() handleOpenWelcomeModal: EventEmitter<string>;
-  @Event() handleConfirmLogout: EventEmitter<string>;
-  @Event() handleImportModal: EventEmitter<string>;
+  @Event() nlNotifyConfirmBanner: EventEmitter<string>;
+  @Event() nlNotifyConfirmBannerIframe: EventEmitter<string>;
+  @Event() nlLoginBanner: EventEmitter<string>;
+  @Event() nlLogoutBanner: EventEmitter<string>;
+  @Event() nlOpenWelcomeModal: EventEmitter<string>;
+  @Event() nlConfirmLogout: EventEmitter<string>;
+  @Event() nlImportModal: EventEmitter<string>;
+  @Event() nlCancelTimeout: EventEmitter<void>;
 
   @Watch('notify')
   watchNotifyHandler(notify: BannerNotify) {
@@ -51,7 +53,7 @@ export class NlBanner {
     if (this.userInfo) {
       this.isOpen = true;
     } else {
-      this.handleOpenWelcomeModal.emit();
+      this.nlOpenWelcomeModal.emit();
     }
   }
 
@@ -60,17 +62,17 @@ export class NlBanner {
   }
 
   handleLogin() {
-    this.handleLoginBanner.emit(METHOD_MODULE.LOGIN);
+    this.nlLoginBanner.emit(METHOD_MODULE.LOGIN);
     this.handleClose();
   }
 
   handleSignup() {
-    this.handleLoginBanner.emit(METHOD_MODULE.SIGNUP);
+    this.nlLoginBanner.emit(METHOD_MODULE.SIGNUP);
     this.handleClose();
   }
 
   handleImport() {
-    this.handleImportModal.emit();
+    this.nlImportModal.emit();
     this.handleClose();
   }
 
@@ -78,7 +80,7 @@ export class NlBanner {
     const isBackupKey = localStorage.getItem('backupKey');
 
     if (isBackupKey) {
-      this.handleLogoutBanner.emit(METHOD_MODULE.LOGOUT);
+      this.nlLogoutBanner.emit(METHOD_MODULE.LOGOUT);
       this.handleClose();
       localStorage.removeItem('backupKey');
 
@@ -86,9 +88,9 @@ export class NlBanner {
     }
 
     if (this.userInfo.authMethod === 'local') {
-      this.handleConfirmLogout.emit();
+      this.nlConfirmLogout.emit();
     } else {
-      this.handleLogoutBanner.emit(METHOD_MODULE.LOGOUT);
+      this.nlLogoutBanner.emit(METHOD_MODULE.LOGOUT);
     }
 
     this.handleClose();
@@ -97,10 +99,10 @@ export class NlBanner {
   handleConfirm() {
     switch (this.mode) {
       case 'authUrl':
-        this.handleNotifyConfirmBanner.emit(this.url);
+        this.nlNotifyConfirmBanner.emit(this.url);
         break;
       case 'iframeAuthUrl':
-        this.handleNotifyConfirmBannerIframe.emit(this.url);
+        this.nlNotifyConfirmBannerIframe.emit(this.url);
         break;
     }
     this.handleClose();
@@ -110,9 +112,6 @@ export class NlBanner {
     const isShowImg = Boolean(this.userInfo?.picture);
     const userName = this.userInfo?.name || this.userInfo?.nip05?.split('@')?.[0] || this.userInfo?.pubkey || '';
     const isShowUserName = Boolean(userName);
-    const isTemporary = this.userInfo && this.userInfo.authMethod === 'local';
-    const isBackupKey = localStorage.getItem('backupKey');
-
     const defaultUserAvatar = (
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-full">
         <path
@@ -205,18 +204,27 @@ export class NlBanner {
                 </svg>
               </div>
               <p class="mb-2 text-center max-w-40 min-w-40 mx-auto">
-                {this.mode === 'timeout' ? 'Keys not responding, check your key storage app' : `Confirmation required at ${this.domain}`}
+                {this.mode === 'timeout' ? 'No response from signer. Check your key storage app.' : `Confirmation required at ${this.domain}`}
               </p>
 
               {this.mode === 'timeout' ? (
-                <a
-                  onClick={() => this.handleClose()}
-                  href={`https://${this.domain}`}
-                  target="_blank"
-                  class="nl-button text-nowrap py-2.5 px-3 w-full inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg disabled:opacity-50 disabled:pointer-events-none dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600"
-                >
-                  Go to {this.domain}
-                </a>
+                <div>
+                  <a
+                    onClick={() => this.handleClose()}
+                    href={`https://${this.domain}`}
+                    target="_blank"
+                    class="nl-button text-nowrap py-2.5 px-3 w-full inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg disabled:opacity-50 disabled:pointer-events-none dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600 mb-2"
+                  >
+                    Go to {this.domain}
+                  </a>
+                  <button-base
+                    onClick={() => {
+                      this.nlCancelTimeout.emit();
+                      this.handleClose();
+                    }}
+                    titleBtn="Cancel"
+                  />
+                </div>
               ) : this.mode === 'rebind' ? (
                 <iframe src={this.url} width={'180'} height={'80'} frameBorder={'0'}></iframe>
               ) : (
@@ -227,14 +235,7 @@ export class NlBanner {
             <div>
               <div>
                 {this.titleBanner && <p class="mb-2 text-center show-slow max-w-40 min-w-40 mx-auto">{this.titleBanner}</p>}
-                {isTemporary && (
-                  <Fragment>
-                    {!isBackupKey && <p class="mb-2 text-center show-slow text-red-400 max-w-40 min-w-40 mx-auto">Your profile may be lost if you close this tab</p>}
-                    <div class="mb-2">
-                      <button-base onClick={() => this.handleImport()} theme="lemonade" titleBtn="Back up profile" />
-                    </div>
-                  </Fragment>
-                )}
+
                 <div class="mb-2">
                   <nl-change-account currentAccount={this.userInfo} accounts={this.accounts} />
                 </div>
@@ -320,20 +321,22 @@ export class NlBanner {
     const dialogs = deepQuerySelectorAll('dialog');
     const needDialog = !!dialogs.find(d => (d as HTMLDialogElement).open && !d.classList.contains('nl-banner-dialog'));
 
+    const posClass = this.bannerPosition === 'top' ? 'top-4' : this.bannerPosition === 'bottom' ? 'bottom-4' : 'top-52';
+
     return (
       <div class={`theme-${this.theme} ${!this.isOpen && this.hiddenMode ? 'hidden' : ''}`}>
         <div class={this.darkMode && 'dark'} dir="ltr">
           {this.isOpenConfirm && needDialog ? (
             <nl-dialog>
               <div
-                class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen ' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed top-52 right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
+                class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen ' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed ${posClass} right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
               >
                 {content}
               </div>
             </nl-dialog>
           ) : (
             <div
-              class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed top-52 right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
+              class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed ${posClass} right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
             >
               {content}
             </div>

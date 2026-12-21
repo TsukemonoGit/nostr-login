@@ -15,6 +15,7 @@ export enum CURRENT_MODULE {
   LOADING = 'loading',
   PREVIOUSLY_LOGGED = 'switch-account',
   LOGIN_OTP = 'otp',
+  LOGIN_NSEC = 'login-nsec',
   CONNECT = 'connect',
   CONNECTION_STRING = 'connection-string',
   IFRAME = 'iframe',
@@ -76,10 +77,11 @@ export interface ConnectionString {
   name: string;
   img: string;
   link: string;
-  relay: string;
+  relay?: string; // Legacy property, no longer used
   domain?: string;
   canImport?: boolean;
   iframeUrl?: string;
+  available?: boolean | 'loading'; // true=online, false=offline/greyed out, 'loading'=checking
 }
 
 export type BannerNotifyMode = '' | 'timeout' | 'authUrl' | 'iframeAuthUrl' | 'rebind';

@@ -2,9 +2,27 @@ import { NostrLoginOptions, StartScreens, TypeModal } from '../types';
 import { checkNip05, getBunkerUrl, getDarkMode, localStorageRemoveRecent, localStorageSetItem, prepareSignupRelays } from '../utils';
 import { AuthNostrService, NostrExtensionService, NostrParams } from '.';
 import { EventEmitter } from 'tseep';
-import { ConnectionString, Info, RecentType } from 'nostr-login-components/dist/types/types';
+import { ConnectionString, Info, RecentType } from '@konemono/nostr-login-components/dist/types/types';
 import { nip19 } from 'nostr-tools';
+import { bytesToHex } from '@noble/hashes/utils';
 import { setDarkMode } from '..';
+import { DEFAULT_NIP46_RELAYS } from '../const';
+
+// Load custom relays from localStorage (synced with component store)
+function loadCustomNip46Relays(): string[] {
+  try {
+    const saved = localStorage.getItem('customNip46Relays');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load custom relays from localStorage', e);
+  }
+  return [...DEFAULT_NIP46_RELAYS];
+}
 
 class ModalManager extends EventEmitter {
   private modal: TypeModal | null = null;
@@ -15,6 +33,7 @@ class ModalManager extends EventEmitter {
   private accounts: Info[] = [];
   private recents: RecentType[] = [];
   private opt?: NostrLoginOptions;
+  private customNip46Relays: string[] = loadCustomNip46Relays();
 
   constructor(params: NostrParams, authNostrService: AuthNostrService, extensionManager: NostrExtensionService) {
     super();
@@ -39,6 +58,9 @@ class ModalManager extends EventEmitter {
 
     // hmm?!
     if (this.authNostrService.isAuthing()) this.authNostrService.resetAuth();
+
+    // Reload custom relays from localStorage to sync with component store
+    this.customNip46Relays = loadCustomNip46Relays();
 
     this.opt = opt;
 
@@ -91,10 +113,27 @@ class ModalManager extends EventEmitter {
     this.modal.isLoadingExtension = false;
     this.modal.isLoading = false;
 
-    [this.modal.connectionString, this.modal.connectionStringServices] = await this.authNostrService.getNostrConnectServices();
-
+    // Show dialog immediately, then load connection services in background
     dialog.appendChild(this.modal);
     document.body.appendChild(dialog);
+
+    // Fetch nostr connect services async - UI is already visible
+    // onUpdate callback pushes incremental updates as each service's availability is resolved
+    this.authNostrService
+      .getNostrConnectServices(this.customNip46Relays, apps => {
+        if (this.modal) {
+          this.modal.connectionStringServices = apps;
+        }
+      })
+      .then(([connectionString, connectionStringServices]) => {
+        if (this.modal) {
+          this.modal.connectionString = connectionString;
+          this.modal.connectionStringServices = connectionStringServices;
+        }
+      })
+      .catch(e => {
+        console.log('Failed to load nostr connect services', e);
+      });
 
     let otpPubkey = '';
 
@@ -115,8 +154,9 @@ class ModalManager extends EventEmitter {
           // this.modal.isLoadingExtension = false;
 
           // drop it
-          // @ts-ignore
-          document.body.removeChild(this.modal.parentNode);
+          if (this.modal?.parentNode) {
+            document.body.removeChild(this.modal.parentNode);
+          }
           this.modal = null;
         }
       });
@@ -124,9 +164,13 @@ class ModalManager extends EventEmitter {
       const done = async (ok: () => void) => {
         if (this.modal) this.modal.isLoading = false;
         await this.authNostrService.endAuth();
+        // ok() を dialog.close() より先に呼ぶ。
+        // dialog.close() は同期的に 'close' イベントを発火し、
+        // そのハンドラが err(new Error('Closed')) を呼ぶため、
+        // ok() が後だと Promise が reject されてしまう。
+        ok();
         dialog.close();
         this.modal = null;
-        ok();
       };
 
       const exec = async (
@@ -161,7 +205,7 @@ class ModalManager extends EventEmitter {
           const bunkerUrl = await getBunkerUrl(name, this.params.optionsModal);
 
           // connect to bunker by url
-          await this.authNostrService.authNip46('login', { name, bunkerUrl, domain });
+          await this.authNostrService.authNip46('login', { name, bunkerUrl, domain, customRelays: this.customNip46Relays });
         });
       };
 
@@ -193,7 +237,7 @@ class ModalManager extends EventEmitter {
             // we pass the link down to iframe so it could open it
             this.modal.authUrl = cs.link;
             this.modal.iframeUrl = iframeUrl;
-            this.modal.isLoading = false;
+            // Don't set isLoading = false here, let exec handle it
             console.log('nostrconnect authUrl', this.modal.authUrl, this.modal.iframeUrl);
           }
 
@@ -206,19 +250,21 @@ class ModalManager extends EventEmitter {
           const { relay, domain, link, iframeUrl } = cs || {};
           console.log('nostrConnect', cs, relay, domain, link, iframeUrl);
 
-          if (this.modal) {
-            if (iframeUrl) {
-              // we pass the link down to iframe so it could open it
-              this.modal.authUrl = link;
-              this.modal.iframeUrl = iframeUrl;
-              this.modal.isLoading = false;
-              console.log('nostrconnect authUrl', this.modal.authUrl, this.modal.iframeUrl);
-            }
-
-            if (!cs) this.modal.isLoading = false;
+          if (this.modal && iframeUrl) {
+            // we pass the link down to iframe so it could open it
+            this.modal.authUrl = link;
+            this.modal.iframeUrl = iframeUrl;
+            // Don't set isLoading = false here, let exec handle it
+            console.log('nostrconnect authUrl', this.modal.authUrl, this.modal.iframeUrl);
           }
 
-          await this.authNostrService.nostrConnect(relay, { domain, link, iframeUrl });
+          // デフォルトのConnection Stringフロー（csなし）の場合、
+          // コンポーネント側に独自のスピナーがあるのでisLoadingを解除してQRコードを表示させる
+          if (!cs && this.modal) {
+            this.modal.isLoading = false;
+          }
+
+          await this.authNostrService.nostrConnect(relay, { domain, link, iframeUrl, customRelays: this.customNip46Relays });
         });
       };
 
@@ -284,7 +330,7 @@ class ModalManager extends EventEmitter {
                   throw new Error('Bad nsec value');
                 }
                 if (decoded.type !== 'nsec') throw new Error('Bad bech32 type');
-                await this.authNostrService.localSignup('', decoded.data);
+                await this.authNostrService.localSignup('', bytesToHex(decoded.data as Uint8Array));
                 ok();
               } else if (nsecOrBunker.startsWith('bunker:')) {
                 await this.authNostrService.authNip46('login', { name: '', bunkerUrl: nsecOrBunker });
@@ -319,7 +365,7 @@ class ModalManager extends EventEmitter {
 
       if (!this.modal) throw new Error('WTH?');
 
-      this.modal.addEventListener('handleContinue', () => {
+      this.modal.addEventListener('nlContinue', () => {
         if (this.modal) {
           this.modal.isLoading = true;
           this.emit('onAuthUrlClick', this.modal.authUrl);
@@ -330,12 +376,44 @@ class ModalManager extends EventEmitter {
         login(event.detail);
       });
 
+      this.modal.addEventListener('nlRelaysChanged', async (event: any) => {
+        this.customNip46Relays = event.detail;
+        console.log('Custom Nip46 relays updated:', this.customNip46Relays);
+        // Regenerate connection services with new relays
+        if (this.modal) {
+          const modal = this.modal;
+          await this.authNostrService
+            .getNostrConnectServices(this.customNip46Relays, apps => {
+              modal.connectionStringServices = apps;
+            })
+            .then(([connectionString, connectionStringServices]) => {
+              modal.connectionString = connectionString;
+              modal.connectionStringServices = connectionStringServices;
+            });
+        }
+      });
+
       this.modal.addEventListener('nlSignup', (event: any) => {
         signup(event.detail);
       });
 
       this.modal.addEventListener('nlLocalSignup', (event: any) => {
         localSignup(event.detail);
+      });
+
+      this.modal.addEventListener('nlLoginNsec', async (event: any) => {
+        await exec(async () => {
+          const nsecValue = event.detail as string;
+          if (!nsecValue) throw new Error('Please enter your nsec');
+          let decoded: { type: string; data: any };
+          try {
+            decoded = nip19.decode(nsecValue) as any;
+          } catch (e) {
+            throw new Error('Invalid nsec format');
+          }
+          if (decoded.type !== 'nsec') throw new Error('Invalid key type, expected nsec');
+          await this.authNostrService.localSignup('', bytesToHex(decoded.data));
+        });
       });
 
       this.modal.addEventListener('nlSignupNjump', (event: any) => {
@@ -350,7 +428,7 @@ class ModalManager extends EventEmitter {
         exportKeys();
       });
 
-      this.modal.addEventListener('handleLogoutBanner', () => {
+      this.modal.addEventListener('nlLogoutBanner', () => {
         this.emit('onLogoutBanner');
       });
 
@@ -529,12 +607,17 @@ class ModalManager extends EventEmitter {
           this.modal.isLoading = false;
         }
 
-        // this.authNostrService.cancelListenNostrConnect();
+        // 認証フローが進行中の場合のみsignerをキャンセルする。
+        // ログイン済みの状態でダイアログを開いて閉じただけの場合は
+        // 既存のsignerを破壊してはいけない。
+        if (this.authNostrService.isAuthing()) {
+          this.authNostrService.cancelSignerInit();
+        }
 
         dialog.close();
         err(new Error('Cancelled'));
       };
-      this.modal.addEventListener('stopFetchHandler', cancel);
+      this.modal.addEventListener('nlStopFetch', cancel);
       this.modal.addEventListener('nlCloseModal', cancel);
 
       this.modal.addEventListener('nlChangeDarkMode', (event: any) => {

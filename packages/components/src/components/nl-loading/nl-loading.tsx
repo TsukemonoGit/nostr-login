@@ -8,19 +8,19 @@ import { CURRENT_MODULE } from '@/types';
   shadow: false,
 })
 export class NlLoading {
-  @Event() stopFetchHandler: EventEmitter<boolean>;
-  @Event() handleContinue: EventEmitter<boolean>;
+  @Event() nlStopFetch: EventEmitter<boolean>;
+  @Event() nlContinue: EventEmitter<boolean>;
   @Prop() path: string;
 
   handleStop(e) {
     e.preventDefault();
-    this.stopFetchHandler.emit();
+    this.nlStopFetch.emit();
   }
 
   handleContinueClick(e) {
     e.preventDefault();
     // reset();
-    this.handleContinue.emit();
+    this.nlContinue.emit();
   }
 
   render() {
@@ -48,8 +48,8 @@ export class NlLoading {
 
     return (
       <div class="p-4 overflow-y-auto">
-        {title && (<h1 class="nl-title font-bold text-center text-4xl">{title}</h1>)}
-        {text && (<p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{text}</p>)}
+        {title && <h1 class="nl-title font-bold text-center text-4xl">{title}</h1>}
+        {text && <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{text}</p>}
         {!state.njumpIframe && !state.authUrl && state.isLoading && (
           <div class="mt-10 mb-10 ml-auto mr-auto w-20">
             <span
@@ -70,11 +70,12 @@ export class NlLoading {
         )}
         {state.njumpIframe && (
           <div class="mt-3 ml-auto mr-auto flex justify-center">
-            <iframe srcdoc={state.njumpIframe} width="600px" style={{ border: '0', height: "80vh", borderRadius: "8px" }}></iframe>
+            <iframe srcdoc={state.njumpIframe} width="600px" style={{ border: '0', height: '80vh', borderRadius: '8px' }}></iframe>
           </div>
         )}
-        {!showIframe && showButton && (
+        {showButton && (
           <div class="mt-3 ml-auto mr-auto w-72">
+            {state.isLoading && !state.authUrl && <p class="nl-description font-light text-center text-xs mb-2 opacity-60">Press Cancel to abort</p>}
             <button-base
               onClick={e => {
                 if (state.authUrl && !state.isLoading) {

@@ -1,7 +1,7 @@
 {
-  "name": "nostr-login",
-  "version": "1.7.11",
-  "description": "",
+  "name": "@konemono/nostr-login",
+  "version": "1.16.0",
+  "description": "Extended fork of nostr-login with multi-relay support, QR scanner, and improved stability",
   "main": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
   "type": "module",
@@ -10,16 +10,27 @@
     "format": "npx prettier --write src"
   },
   "author": "a-fralou",
+  "contributors": [
+    "TsukemonoGit"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TsukemonoGit/nostr-login.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@nostr-dev-kit/ndk": "^2.3.1",
-    "nostr-tools": "^1.17.0",
+    "@rx-nostr/crypto": "^0.0.0",
+    "nostr-tools": "^2.7.0",
+    "rx-nostr": "^3.6.2",
     "tseep": "^1.2.1"
   },
   "devDependencies": {
+    "@konemono/nostr-login-components": "^1.5.0",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-terser": "^0.4.4",
-    "nostr-login-components": "^1.0.3",
     "prettier": "^3.2.2",
     "rollup": "^4.9.6",
     "rollup-plugin-typescript2": "^0.36.0"
