@@ -218,17 +218,19 @@ export class NostrLoginInitializer {
       if (this.authNostrService.isAuthing()) this.authNostrService.cancelNostrConnect();
 
       const customLaunchPromise = new Promise<void>(ok => (this.customLaunchCallback = ok));
-      await this.authNostrService.startAuth();
+      const readyCallback = await this.authNostrService.startAuth();
       await this.authNostrService.sendNeedAuth();
 
       try {
         await this.authNostrService.nostrConnect();
-        await this.authNostrService.endAuth();
+        await this.authNostrService.endAuth(readyCallback);
       } catch (e) {
         // if client manually launches the UI we'll
         // have cancelled error from the nostrConnect call,
         // and that's when we should block on the customLaunchPromise
         if (e === 'cancelled') await customLaunchPromise;
+        // それ以外の失敗では自分の待機を解除し、getPublicKey 等が止まり続けないようにする
+        else this.authNostrService.resetAuth(readyCallback);
       }
     } catch (e) {
       console.error('launchCustomNostrConnect', e);

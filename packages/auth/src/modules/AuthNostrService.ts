@@ -406,8 +406,9 @@ class AuthNostrService extends EventEmitter implements Signer {
     const generation = this.authGeneration;
     this.releaseSigner();
 
+    let readyCallback: (() => void) | undefined;
     try {
-      await this.startAuth();
+      readyCallback = await this.startAuth();
       const signer = await this.initSigner(info, { connect: true });
 
       // 復元・切替の間に別のログイン/ログアウト/削除が起きていたら、
@@ -423,12 +424,14 @@ class AuthNostrService extends EventEmitter implements Signer {
       }
 
       this.onAuth('login', info);
-      await this.endAuth();
+      await this.endAuth(readyCallback);
     } catch (e) {
       console.error('Failed to set connect:', e);
-      // 古い処理の失敗で、新しいセッションの signer や状態を消さない
+      // 自分が作った待機だけは必ず解除する（新しい処理の待機は消さない）。
+      // これをしないと、復元中に別ログインへ切り替えた後 getPublicKey 等が止まり続ける。
+      this.resetAuth(readyCallback);
+      // 古い処理の失敗で、新しいセッションの signer を消さない
       if (!this.isStaleAuth(generation)) {
-        this.resetAuth();
         this.releaseSigner();
       }
       throw e;
@@ -727,7 +730,12 @@ class AuthNostrService extends EventEmitter implements Signer {
     return !!this.readyCallback;
   }
 
-  public async startAuth() {
+  /**
+   * 認証中の待機（readyPromise）を作り、その所有権を表すコールバックを返す。
+   * 古い処理の後始末で新しい処理の待機を解除しないよう、解除時は
+   * 自分のコールバックを resetAuth / endAuth に渡すこと。
+   */
+  public async startAuth(): Promise<() => void> {
     console.log('startAuth');
     if (this.readyCallback) {
       console.log('startAuth: previous auth still active, cancelling it first');
@@ -735,25 +743,27 @@ class AuthNostrService extends EventEmitter implements Signer {
     }
 
     this.readyPromise = new Promise<void>(ok => (this.readyCallback = ok));
+    return this.readyCallback!;
   }
 
-  public async endAuth() {
+  public async endAuth(readyCallback?: () => void) {
     console.log('endAuth', this.params.userInfo);
-    if (this.params.userInfo && this.params.userInfo.iframeUrl) {
-      const { iframe, port } = (await this.createIframe(this.params.userInfo.iframeUrl)) || {};
-      this.iframe = iframe;
-      if (!this.iframe || !port) return;
+    try {
+      if (this.params.userInfo && this.params.userInfo.iframeUrl) {
+        const { iframe, port } = (await this.createIframe(this.params.userInfo.iframeUrl)) || {};
+        this.iframe = iframe;
+        if (!this.iframe || !port) return;
 
-      (this.signer!.rpc as IframeNostrRpc).setWorkerIframePort(port);
-    }
-
-    if (this.readyCallback) {
-      this.readyCallback();
-      this.readyCallback = undefined;
+        (this.signer!.rpc as IframeNostrRpc).setWorkerIframePort(port);
+      }
+    } finally {
+      this.resetAuth(readyCallback);
     }
   }
 
-  public resetAuth() {
+  /** 待機を解除する。readyCallback を渡した場合は、それが現在の待機の場合だけ解除する */
+  public resetAuth(readyCallback?: () => void) {
+    if (readyCallback && this.readyCallback !== readyCallback) return;
     if (this.readyCallback) {
       this.readyCallback();
       this.readyCallback = undefined;
