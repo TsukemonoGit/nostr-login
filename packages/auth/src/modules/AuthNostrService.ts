@@ -401,16 +401,22 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public async setConnect(info: Info) {
-    this.beginAuthAttempt();
-    this.releaseSigner();
+    // 直前の認証試行を待機・signer・世代ごと置き換える。
+    // startAuth の await 後に世代を取り直すと、待機中の logout 等まで
+    // 新しい世代として取り込んでしまうため、開始前に確定する。
+    const generation = this.cancelActiveAuth();
 
-    let generation = this.authGeneration;
     let readyCallback: (() => void) | undefined;
     try {
       readyCallback = await this.startAuth();
-      // startAuth が別の待機をキャンセルして世代を進めた場合があるので、
-      // この接続処理の世代は startAuth 完了後に確定する
-      generation = this.authGeneration;
+
+      // startAuth の await 中にログアウト等が起きた場合、
+      // その新しい状態をこの復元結果で上書きしない
+      if (this.isStaleAuth(generation)) {
+        this.resetAuth(readyCallback);
+        throw cancelledError();
+      }
+
       const signer = await this.initSigner(info, { connect: true });
 
       // 復元・切替の間に別のログイン/ログアウト/削除が起きていたら、
@@ -519,11 +525,12 @@ class AuthNostrService extends EventEmitter implements Signer {
     return this.authGeneration;
   }
 
-  /** 進行中の認証試行を世代ごと無効化し、signer と待機を解放する */
-  private cancelActiveAuth() {
+  /** 進行中の認証試行を世代ごと無効化し、signer と待機を解放する。新しい世代を返す */
+  private cancelActiveAuth(): number {
     this.authGeneration++;
     this.releaseSigner();
     this.resetAuth();
+    return this.authGeneration;
   }
 
   private releaseSigner() {
@@ -892,14 +899,16 @@ class AuthNostrService extends EventEmitter implements Signer {
         if (this.isStaleAuth(generation)) throw cancelledError();
         this.signer = signer;
 
+        // ログイン成功時の onAuth() でも世代は進むため、継続して使う通知は
+        // 世代ではなく「その signer が現在のセッションか」で判定する
         signer.on('iframeRestart', async () => {
-          if (this.isStaleAuth(generation) || this.signer !== signer) return;
+          if (this.signer !== signer) return;
           const iframeUrl = info.iframeUrl + (info.iframeUrl!.includes('?') ? '&' : '?') + 'pubkey=' + info.pubkey + '&rebind=' + localSigner.pubkey;
           this.emit('iframeRestart', { pubkey: info.pubkey, iframeUrl });
         });
 
         signer.on('authUrl', (url: string) => {
-          if (this.isStaleAuth(generation) || this.signer !== signer) return;
+          if (this.signer !== signer) return;
           console.log('nostr login auth url', url);
           this.emit('onAuthUrl', { url, iframeUrl: info.iframeUrl, eventToAddAccount });
         });

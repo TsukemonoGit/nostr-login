@@ -93,7 +93,7 @@ export class NostrRpc extends EventEmitter {
     // Promise が永遠に解決されず initSigner がハングする。必ず失敗として返す。
     for (const [id, cb] of callbacks) {
       try {
-        cb({ id, result: '', error: 'Request cancelled', event: undefined as any });
+        cb({ id, result: '', error: 'Request cancelled' });
       } catch (e) {
         console.warn('clearPendingRequests: callback failed', e);
       }
@@ -272,7 +272,7 @@ export class NostrRpc extends EventEmitter {
         console.warn('nip46 request ' + id + ' timed out after ' + (Date.now() - now) + 'ms (authUrl=' + authUrlReceived + ')');
         cleanup();
         if (cb) {
-          cb({ id, result: '', error: 'Request timeout', event: undefined as any });
+          cb({ id, result: '', error: 'Request timeout' });
         }
       }, getTimeout());
       this.requestTimers.set(id, timer);
