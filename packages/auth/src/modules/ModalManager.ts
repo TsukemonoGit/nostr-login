@@ -6,7 +6,7 @@ import { ConnectionString, Info, RecentType } from '@konemono/nostr-login-compon
 import { nip19 } from 'nostr-tools';
 import { bytesToHex } from '@noble/hashes/utils';
 import { setDarkMode } from '..';
-import { DEFAULT_NIP46_RELAYS } from '../const';
+import { DEFAULT_NIP46_RELAYS, isLegacyDefaultNip46Relays } from '../const';
 import { isCancelledError } from './nip46';
 
 // Load custom relays from localStorage (synced with component store)
@@ -16,6 +16,10 @@ function loadCustomNip46Relays(): string[] {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        // 旧デフォルトが保存されているだけなら新デフォルトへ移行する
+        if (isLegacyDefaultNip46Relays(parsed)) {
+          return [...DEFAULT_NIP46_RELAYS];
+        }
         return parsed;
       }
     }

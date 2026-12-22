@@ -1,7 +1,8 @@
 import { Component, h, State, Event, EventEmitter, Prop } from '@stencil/core';
+import { DEFAULT_NIP46_RELAYS } from '@/store';
 
-/** リセット時に戻すハードコード済みデフォルトリレー */
-const FACTORY_DEFAULT_RELAYS = ['wss://relay.nsec.app/', 'wss://ephemeral.snowflare.cc/'];
+/** リセット時に戻すデフォルトリレー（store の定義を共有） */
+const FACTORY_DEFAULT_RELAYS = DEFAULT_NIP46_RELAYS;
 
 @Component({
   tag: 'nl-nip46-relay-settings',
