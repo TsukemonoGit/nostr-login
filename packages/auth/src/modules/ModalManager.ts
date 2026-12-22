@@ -7,6 +7,7 @@ import { nip19 } from 'nostr-tools';
 import { bytesToHex } from '@noble/hashes/utils';
 import { setDarkMode } from '..';
 import { DEFAULT_NIP46_RELAYS } from '../const';
+import { isCancelledError } from './nip46';
 
 // Load custom relays from localStorage (synced with component store)
 function loadCustomNip46Relays(): string[] {
@@ -56,8 +57,9 @@ class ModalManager extends EventEmitter {
     // mutex
     if (this.launcherPromise) await this.waitReady();
 
-    // hmm?!
-    if (this.authNostrService.isAuthing()) this.authNostrService.resetAuth();
+    // 認証中（起動時の復元など）なら待機だけ解除して放置せず、
+    // signer 初期化ごとキャンセルしてモーダルから再ログイン/削除できるようにする。
+    if (this.authNostrService.isAuthing()) this.authNostrService.cancelNostrConnect();
 
     // Reload custom relays from localStorage to sync with component store
     this.customNip46Relays = loadCustomNip46Relays();
@@ -184,17 +186,20 @@ class ModalManager extends EventEmitter {
           this.modal.isLoading = true;
         }
 
+        let readyCallback: (() => void) | undefined;
         try {
-          if (!options || options.start) await this.authNostrService.startAuth();
+          if (!options || options.start) readyCallback = await this.authNostrService.startAuth();
           await body();
           if (!options || options.end) await done(ok);
         } catch (e: any) {
           console.log('error', e);
+          // 失敗時も自分の待機だけは解除する（isAuthing が残ると再試行できない）
+          this.authNostrService.resetAuth(readyCallback);
           if (this.modal) {
             this.modal.isLoading = false;
             this.modal.authUrl = '';
             this.modal.iframeUrl = '';
-            if (e !== 'cancelled') this.modal.error = e.toString();
+            if (!isCancelledError(e)) this.modal.error = e instanceof Error ? e.message : String(e);
           }
         }
       };

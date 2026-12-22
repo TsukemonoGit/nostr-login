@@ -22,7 +22,8 @@ export interface RpcResponse {
   id: string;
   result: string;
   error: string;
-  event: NostrEvent;
+  /** タイムアウト・キャンセルなどローカルで生成した失敗応答にはイベントが無い */
+  event?: NostrEvent;
 }
 
 export type Filter = {

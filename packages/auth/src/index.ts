@@ -4,6 +4,7 @@ import { NostrLoginAuthOptions, NostrLoginOptions, StartScreens } from './types'
 import { localStorageGetAccounts, localStorageGetCurrent, localStorageGetRecents, localStorageSetItem } from './utils';
 import { Info } from '@konemono/nostr-login-components/dist/types/types';
 import { NostrObjectParams } from './modules/Nostr';
+import { isCancelledError } from './modules/nip46';
 
 export class NostrLoginInitializer {
   public extensionService: NostrExtensionService;
@@ -228,7 +229,7 @@ export class NostrLoginInitializer {
         // if client manually launches the UI we'll
         // have cancelled error from the nostrConnect call,
         // and that's when we should block on the customLaunchPromise
-        if (e === 'cancelled') await customLaunchPromise;
+        if (isCancelledError(e)) await customLaunchPromise;
         // それ以外の失敗では自分の待機を解除し、getPublicKey 等が止まり続けないようにする
         else this.authNostrService.resetAuth(readyCallback);
       }
@@ -297,6 +298,11 @@ export class NostrLoginInitializer {
       this.params.optionsModal = { ...opt };
     }
 
+    // 復元完了を待たずに保存済みアカウントを UI へ反映する。
+    // 死んだセッションの復元が長引いても、モーダルから状態確認・削除・再ログインができる。
+    this.updateAccounts();
+
+    let restoreGeneration: number | undefined;
     try {
       // read conf from localstore
       const info = localStorageGetCurrent();
@@ -307,15 +313,21 @@ export class NostrLoginInitializer {
         if (!info.pubkey) throw new Error('Bad stored info');
 
         // switch to it
-        await this.switchAccount(info);
+        // switchAccount 内の最初の await まで（setConnect の世代確定まで）は
+        // 同期的に進むので、ここで復元処理の世代を記録できる
+        const restoring = this.switchAccount(info);
+        restoreGeneration = this.authNostrService.getAuthGeneration();
+        await restoring;
       }
     } catch (e) {
       console.log('nostr login init error', e);
 
       // 復元中に別のログインが始まっていたら、その新しいセッションは消さない。
       // 復元対象の後始末（保存済みセッションを落とす）は、現在のセッションが
-      // 無い場合だけ行う。
-      if (!this.params.userInfo) await logout();
+      // 無く、かつ別の認証試行・キャンセルが起きていない場合だけ行う。
+      if (!this.params.userInfo && (restoreGeneration === undefined || !this.authNostrService.isStaleAuth(restoreGeneration))) {
+        await logout();
+      }
     }
 
     // ensure current state

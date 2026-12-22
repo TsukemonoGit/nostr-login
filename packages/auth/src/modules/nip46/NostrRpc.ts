@@ -14,6 +14,8 @@ export class NostrRpc extends EventEmitter {
   private unsub?: () => void;
   private lastSubscribeFilter?: Filter;
   private requestTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
+  private responseCallbacks: Map<string, (res: RpcResponse) => void> = new Map();
+  private rejectListen?: (err: Error) => void;
   protected _useNip44: boolean = false;
 
   public constructor(pool: RelayPool, signer: PrivateKeySigner) {
@@ -55,6 +57,12 @@ export class NostrRpc extends EventEmitter {
       this.unsub();
       this.unsub = undefined;
     }
+    // 待機中の listen を止めたままにしない（キャンセル後も Promise が残り続けるのを防ぐ）
+    if (this.rejectListen) {
+      const reject = this.rejectListen;
+      this.rejectListen = undefined;
+      reject(new Error('cancelled'));
+    }
   }
 
   public resubscribe(): void {
@@ -73,12 +81,23 @@ export class NostrRpc extends EventEmitter {
   }
 
   public clearPendingRequests() {
+    const callbacks = Array.from(this.responseCallbacks.entries());
+    this.responseCallbacks.clear();
     for (const [id, timer] of this.requestTimers.entries()) {
       clearTimeout(timer);
       this.requestTimers.delete(id);
     }
     this.requests.clear();
     console.log('clearPendingRequests: all pending requests cleared');
+    // タイマーだけ消してコールバックを放置すると、switch_relays 等の
+    // Promise が永遠に解決されず initSigner がハングする。必ず失敗として返す。
+    for (const [id, cb] of callbacks) {
+      try {
+        cb({ id, result: '', error: 'Request cancelled' });
+      } catch (e) {
+        console.warn('clearPendingRequests: callback failed', e);
+      }
+    }
   }
 
   public setUseNip44(useNip44: boolean) {
@@ -124,8 +143,14 @@ export class NostrRpc extends EventEmitter {
 
     return new Promise<string>((ok, err) => {
       const timeout = setTimeout(() => {
+        this.rejectListen = undefined;
         err(new Error('Connection timeout: no response from signer'));
       }, 60000);
+
+      const finish = () => {
+        clearTimeout(timeout);
+        this.rejectListen = undefined;
+      };
 
       const listenFilter: Filter = {
         'kinds': [24133],
@@ -134,6 +159,10 @@ export class NostrRpc extends EventEmitter {
 
       this.stop();
       this.lastSubscribeFilter = listenFilter;
+      this.rejectListen = (e: Error) => {
+        clearTimeout(timeout);
+        err(e);
+      };
 
       this.unsub = this.pool.subscribe(listenFilter, async (event: NostrEvent) => {
         try {
@@ -154,16 +183,16 @@ export class NostrRpc extends EventEmitter {
             }
 
             if (response.result === nostrConnectSecret) {
-              clearTimeout(timeout);
+              finish();
               console.log('Connection established with signer:', event.pubkey);
               ok(event.pubkey);
             } else if (response.result === 'ack') {
               console.warn('Received "ack" instead of secret.');
-              clearTimeout(timeout);
+              finish();
               ok(event.pubkey);
             } else {
               console.error('Invalid response:', response);
-              clearTimeout(timeout);
+              finish();
               err(new Error(response.error || 'Invalid connection response'));
             }
           }
@@ -221,6 +250,7 @@ export class NostrRpc extends EventEmitter {
     let authUrlSent = false;
     let authUrlReceived = false;
     const now = Date.now();
+    if (cb) this.responseCallbacks.set(id, cb);
 
     const cleanup = () => {
       const timer = this.requestTimers.get(id);
@@ -228,6 +258,7 @@ export class NostrRpc extends EventEmitter {
         clearTimeout(timer);
         this.requestTimers.delete(id);
       }
+      this.responseCallbacks.delete(id);
       this.requests.delete(id);
     };
 
@@ -241,7 +272,7 @@ export class NostrRpc extends EventEmitter {
         console.warn('nip46 request ' + id + ' timed out after ' + (Date.now() - now) + 'ms (authUrl=' + authUrlReceived + ')');
         cleanup();
         if (cb) {
-          cb({ id, result: '', error: 'Request timeout', event: undefined as any });
+          cb({ id, result: '', error: 'Request timeout' });
         }
       }, getTimeout());
       this.requestTimers.set(id, timer);
