@@ -4,7 +4,7 @@
 
 export type { NostrEvent, RpcRequest, RpcResponse, Filter } from './types';
 export type { Nip46ErrorCode } from './errors';
-export { Nip46Error } from './errors';
+export { Nip46Error, isCancelledError, cancelledError } from './errors';
 export { RelayPool, RxRelayPool } from './RelayPool';
 export { NostrRpc } from './NostrRpc';
 export { IframeNostrRpc } from './IframeNostrRpc';
