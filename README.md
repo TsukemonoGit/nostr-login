@@ -5,9 +5,9 @@
 
 | 機能                            | 説明                                                                                                                                            |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **NIP-46 仕様合致**             | `ping`, `switch_relays`, `logout` メソッドの実装。接続確立時の自動 `switch_relays` 呼び出し。NIP-46 仕様に準拠                                        |
-| **nip44 暗号化の統合**          | `nip44_encrypt` / `nip44_decrypt` を Nip46Signer に統一。`codec_call` から `signer` メソッドへ移行                                                 |
-| **createAccount2 非推奨化**     | NIP-46 仕様から `create_account` が別 NIP へ移動したため、deprecated 警告付きで維持                                                              |
+| **NIP-46 仕様合致**             | `ping`, `switch_relays`, `logout` メソッドの実装。接続確立時の自動 `switch_relays` 呼び出し。NIP-46 仕様に準拠                                  |
+| **nip44 暗号化の統合**          | `nip44_encrypt` / `nip44_decrypt` を Nip46Signer に統一。`codec_call` から `signer` メソッドへ移行                                              |
+| **createAccount2 非推奨化**     | NIP-46 仕様から `create_account` が別 NIP へ移動したため、deprecated 警告付きで維持                                                             |
 | **rx-nostr ベースのリレー管理** | 自前の WebSocket 管理を [rx-nostr](https://github.com/penpenpng/rx-nostr) v3 に置き換え。自動再接続・lazy-keep 接続戦略・リアクティブな接続監視 |
 | **複数 NIP-46 リレー対応**      | 単一リレー固定 → UI上で任意の複数リレーを追加・削除・リセット可能                                                                               |
 | **QR コード読み取り**           | bunker URL の手入力のみ → カメラで QR コードをスキャンして接続                                                                                  |
@@ -85,15 +85,15 @@ useEffect(() => {
 
 ## API
 
-| 関数                        | 説明                                       |
-| --------------------------- | ------------------------------------------ |
-| `init(opts)`                | `window.nostr` を nostr-login にマッピング |
-| `launch(opts)`              | 認証UIを表示                               |
+| 関数                        | 説明                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `init(opts)`                | `window.nostr` を nostr-login にマッピング                                        |
+| `launch(opts)`              | 認証UIを表示                                                                      |
 | `logout()`                  | ローカルのセッションを即座に消してログアウト（signer への通知はベストエフォート） |
-| `setDarkMode(dark)`         | ダークモードの切り替え                     |
-| `setBannerVisible(visible)` | バナーの表示/非表示を動的に切り替え        |
-| `setAuth(method, info)`     | プログラマティックにログイン/ログアウト    |
-| `cancelNeedAuth()`          | Nostr Connect フローのキャンセル           |
+| `setDarkMode(dark)`         | ダークモードの切り替え                                                            |
+| `setBannerVisible(visible)` | バナーの表示/非表示を動的に切り替え                                               |
+| `setAuth(method, info)`     | プログラマティックにログイン/ログアウト                                           |
+| `cancelNeedAuth()`          | Nostr Connect フローのキャンセル                                                  |
 
 ---
 
@@ -107,6 +107,7 @@ useEffect(() => {
 | `theme`                   | `data-theme`                | カラーテーマ: `default`, `ocean`, `lemonade`, `purple`                                                                                                          |
 | `bunkers`                 | `data-bunkers`              | NIP-46プロバイダーのドメイン名（カンマ区切り） 例: `nsec.app,highlighter.com`                                                                                   |
 | `perms`                   | `data-perms`                | リクエストする[パーミッション](https://github.com/nostr-protocol/nips/blob/master/46.md#requested-permissions)（カンマ区切り） 例: `sign_event:1,nip04_encrypt` |
+| `appName`                 | `data-app-name`             | bunker（remote signer）に渡すアプリ名。未指定時はホスト名                                                                                                       |
 | `startScreen`             | `data-start-screen`         | 起動時の画面（下記参照）                                                                                                                                        |
 | `noBanner`                | `data-no-banner`            | `true` でバナーを非表示にする（イベントディスパッチで手動起動）                                                                                                 |
 | `bannerPosition`          | `data-banner-position`      | バナーの表示位置: `top`, `center`（デフォルト）, `bottom`                                                                                                       |
