@@ -22,6 +22,9 @@ import { AuthMethod } from '@konemono/nostr-login-components/dist/types/types';
       const perms = cs.getAttribute('data-perms');
       if (perms) options.perms = perms;
 
+      const appName = cs.getAttribute('data-app-name');
+      if (appName) options.appName = appName;
+
       const theme = cs.getAttribute('data-theme');
       if (theme) options.theme = theme;
 

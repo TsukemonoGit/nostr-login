@@ -77,9 +77,9 @@ export class Nip46Signer extends EventEmitter {
     await this.setSignerPubkey(signerPubkey);
   }
 
-  public async connect(token?: string, perms?: string) {
+  public async connect(token?: string, perms?: string, metadata?: string) {
     if (!this.bunkerPubkey) throw new Error('No signer pubkey');
-    await this.rpc.connect(this.bunkerPubkey, token, perms);
+    await this.rpc.connect(this.bunkerPubkey, token, perms, metadata);
     await this.setSignerPubkey(this.bunkerPubkey);
   }
 

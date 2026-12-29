@@ -203,7 +203,7 @@ export class NostrRpc extends EventEmitter {
     });
   }
 
-  public async connect(pubkey: string, token?: string, perms?: string) {
+  public async connect(pubkey: string, token?: string, perms?: string, metadata?: string) {
     console.log('Sending connect request to', pubkey, 'with perms:', perms);
 
     this.ensureSubscription();
@@ -213,8 +213,9 @@ export class NostrRpc extends EventEmitter {
         err(new Error('Connect timeout: no response from signer'));
       }, 30000);
 
-      // NIP-46仕様: connect params = [<remote_user_pubkey>, <optional_secret>, <optional_permissions>]
+      // NIP-46仕様: connect params = [<remote-signer-pubkey>, <optional_secret>, <optional_requested_perms>, <optional_client_metadata>]
       const connectParams = [pubkey!, token || '', perms || ''];
+      if (metadata) connectParams.push(metadata);
       this.sendRequest(pubkey!, 'connect', connectParams, 24133, (response: RpcResponse) => {
         clearTimeout(timeout);
 

@@ -247,13 +247,25 @@ class AuthNostrService extends EventEmitter implements Signer {
     }
   }
 
+  private getAppName(): string {
+    return this.params.optionsModal.appName || document.location.host;
+  }
+
+  private async buildClientMetadata(): Promise<string> {
+    return JSON.stringify({
+      name: this.getAppName(),
+      url: document.location.origin,
+      image: await getIcon(),
+    });
+  }
+
   /**
    * 現在の key/secret を使って nostrconnect:// URL を構築する。
    */
   private async buildNostrConnectUrl(relays: string[]): Promise<string> {
     const pubkey = getPublicKey(hexToBytes(this.nostrConnectKey));
     const meta = {
-      name: encodeURIComponent(document.location.host),
+      name: encodeURIComponent(this.getAppName()),
       url: encodeURIComponent(document.location.origin),
       icon: encodeURIComponent(await getIcon()),
       perms: encodeURIComponent(this.params.optionsModal.perms || ''),
@@ -825,7 +837,7 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public async connect(info: Info, perms?: string) {
-    return this.signer!.connect(info.token, perms);
+    return this.signer!.connect(info.token, perms, await this.buildClientMetadata());
   }
 
   public async initSigner(info: Info, { listen = false, connect = false, eventToAddAccount = false } = {}) {
@@ -916,7 +928,7 @@ class AuthNostrService extends EventEmitter implements Signer {
         if (listen) {
           await this.listen(info, signer);
         } else if (connect) {
-          await signer.connect(info.token, this.params.optionsModal.perms);
+          await signer.connect(info.token, this.params.optionsModal.perms, await this.buildClientMetadata());
         } else {
           await signer.initUserPubkey(info.pubkey);
         }

@@ -35,6 +35,8 @@ export interface NostrLoginOptions {
   bunkers?: string;
   onAuth?: (npub: string, options: NostrLoginAuthOptions) => void;
   perms?: string;
+  // bunker(remote signer)に表示するアプリ名。未指定時はホスト名
+  appName?: string;
   darkMode?: boolean;
 
   // do not show the banner, modals must be `launch`-ed
