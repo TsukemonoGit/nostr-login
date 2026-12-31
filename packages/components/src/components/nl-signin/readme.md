@@ -5,10 +5,10 @@
 
 ## Properties
 
-| Property      | Attribute     | Description | Type     | Default                          |
-| ------------- | ------------- | ----------- | -------- | -------------------------------- |
-| `description` | `description` |             | `string` | `'Please enter your user name.'` |
-| `titleLogin`  | `title-login` |             | `string` | `'Connect to key store'`         |
+| Property      | Attribute     | Description | Type     | Default     |
+| ------------- | ------------- | ----------- | -------- | ----------- |
+| `description` | `description` |             | `string` | `undefined` |
+| `titleLogin`  | `title-login` |             | `string` | `undefined` |
 
 
 ## Events

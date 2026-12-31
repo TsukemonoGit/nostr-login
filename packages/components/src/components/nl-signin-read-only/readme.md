@@ -5,10 +5,10 @@
 
 ## Properties
 
-| Property      | Attribute     | Description | Type     | Default                                                   |
-| ------------- | ------------- | ----------- | -------- | --------------------------------------------------------- |
-| `description` | `description` |             | `string` | `'Please enter the user name or npub of any Nostr user.'` |
-| `titleLogin`  | `title-login` |             | `string` | `'Log in to read only'`                                   |
+| Property      | Attribute     | Description | Type     | Default     |
+| ------------- | ------------- | ----------- | -------- | ----------- |
+| `description` | `description` |             | `string` | `undefined` |
+| `titleLogin`  | `title-login` |             | `string` | `undefined` |
 
 
 ## Events

@@ -1,5 +1,5 @@
 import { createStore } from '@stencil/store';
-import { CURRENT_MODULE, ConnectionString } from '@/types';
+import { CURRENT_MODULE, ConnectionString, MessageKey } from '@/types';
 
 // デフォルトのNip46リレー
 // relay.nsec.app は応答しなくなったため外した（2026-12-22 確認）。
@@ -39,6 +39,7 @@ const { state, onChange, reset } = createStore({
   prevScreen: CURRENT_MODULE.WELCOME,
   path: [CURRENT_MODULE.WELCOME],
   error: '',
+  errorKey: '' as MessageKey | '',
   isLoading: false,
   isLoadingExtension: false,
   isOTP: false,
@@ -101,6 +102,7 @@ onChange('customNip46Relays', relays => {
 // ??? edit to better solution
 onChange('screen', () => {
   state.error = '';
+  state.errorKey = '';
   state.nlSignin.loginName = '';
   state.nlSignup.signupName = '';
   state.nlSignup.domain = '';

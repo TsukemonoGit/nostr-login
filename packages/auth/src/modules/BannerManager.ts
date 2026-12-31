@@ -95,6 +95,8 @@ class BannerManager extends EventEmitter {
 
   public launchAuthBanner(opt: NostrLoginOptions) {
     this.banner = document.createElement('nl-banner');
+    this.banner.locale = opt.locale || 'en';
+    this.banner.messages = opt.messages;
 
     this.banner.setAttribute('dark-mode', String(getDarkMode(opt)));
 

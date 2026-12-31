@@ -1,4 +1,5 @@
-import { Component, h } from '@stencil/core';
+import { Component, Element, h } from '@stencil/core';
+import { translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-info',
@@ -6,6 +7,7 @@ import { Component, h } from '@stencil/core';
   shadow: false,
 })
 export class NlInfo {
+  @Element() element: HTMLElement;
   render() {
     return (
       <div class="p-4 overflow-y-auto">
@@ -19,27 +21,37 @@ export class NlInfo {
         <h1 class="nl-title font-bold text-center text-4xl">
           Nostr <span class="font-light">Login</span>
         </h1>
-        <p class="text-green-800 dark:text-green-200 font-light text-center text-lg pt-2 max-w-96 mx-auto">Version: 1.15.3</p>
+        <p class="text-green-800 dark:text-green-200 font-light text-center text-lg pt-2 max-w-96 mx-auto">{translate(this.element, 'auth.version', { version: '1.15.3' })}</p>
         <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">
-          Learn more about Nostr{' '}
-          <a target="_blank" href="https://nostr.how">
-            here
-          </a>
-          .<br />
-          This is a{' '}
-          <a target="_blank" href="https://github.com/nostrband/nostr-login">
-            fork
-          </a>{' '}
-          of{' '}
-          <a target="_blank" href="https://nostr.band">
-            Nostr.Band
-          </a>
-          's open-source tool.
+          {translateRich(this.element, 'auth.aboutNostr', {
+            learnMoreLink: (
+              <a target="_blank" href="https://nostr.how" rel="noopener noreferrer">
+                {translate(this.element, 'auth.here')}
+              </a>
+            ),
+          })}
           <br />
-          Source:{' '}
-          <a target="_blank" href="https://github.com/TsukemonoGit/nostr-login">
-            TsukemonoGit/nostr-login
-          </a>
+          {translateRich(this.element, 'auth.aboutFork', {
+            forkLink: (
+              <a target="_blank" href="https://github.com/nostrband/nostr-login" rel="noopener noreferrer">
+                {translate(this.element, 'auth.fork')}
+              </a>
+            ),
+            nostrBandLink: (
+              <a target="_blank" href="https://nostr.band" rel="noopener noreferrer">
+                Nostr.Band
+              </a>
+            ),
+          })}
+          <br />
+          {translateRich(this.element, 'auth.source', {
+            sourceLabel: translate(this.element, 'auth.sourceLabel'),
+            sourceRepoLink: (
+              <a target="_blank" href="https://github.com/TsukemonoGit/nostr-login" rel="noopener noreferrer">
+                TsukemonoGit/nostr-login
+              </a>
+            ),
+          })}
         </p>
       </div>
     );

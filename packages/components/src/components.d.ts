@@ -5,16 +5,18 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { AuthMethod, BannerNotify, ConnectionString, Info, NlTheme, RecentType } from "./types/index";
+import { AuthMethod, BannerNotify, ConnectionString, Info, LocaleMessageOverrides as LocaleMessageOverrides1, LocaleSelection as LocaleSelection1, MessageKey, NlTheme, RecentType } from "./types/index";
+import { LocaleMessageOverrides, LocaleSelection } from "./i18n/index";
 import { OptionType } from "./components/nl-select/nl-select";
-export { AuthMethod, BannerNotify, ConnectionString, Info, NlTheme, RecentType } from "./types/index";
+export { AuthMethod, BannerNotify, ConnectionString, Info, LocaleMessageOverrides as LocaleMessageOverrides1, LocaleSelection as LocaleSelection1, MessageKey, NlTheme, RecentType } from "./types/index";
+export { LocaleMessageOverrides, LocaleSelection } from "./i18n/index";
 export { OptionType } from "./components/nl-select/nl-select";
 export namespace Components {
     interface ButtonBase {
         "darkMode": boolean;
         "disabled": boolean;
         "theme": NlTheme;
-        "titleBtn": string;
+        "titleBtn"?: string;
     }
     interface NlAuth {
         "accounts": Info[];
@@ -25,6 +27,7 @@ export namespace Components {
         "connectionStringServices": ConnectionString[];
         "darkMode": boolean;
         "error": string;
+        "errorKey"?: MessageKey;
         "hasExtension": boolean;
         "hasOTP": boolean;
         "iframeUrl": string;
@@ -32,8 +35,11 @@ export namespace Components {
         "isLoadingExtension": boolean;
         "isOTP": boolean;
         "keyExportError": string;
+        "keyExportErrorKey"?: MessageKey;
         "keyExportStatus": 'idle' | 'copying' | 'copied' | 'error';
         "localSignup": boolean;
+        "locale": LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "njumpIframe": string;
         "recents": RecentType[];
         "signupNjump": boolean;
@@ -49,6 +55,8 @@ export namespace Components {
         "hiddenMode": boolean;
         "isLoading": boolean;
         "isOpen": boolean;
+        "locale": LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "notify": BannerNotify | null;
         "theme": NlTheme;
         "titleBanner": string;
@@ -57,8 +65,10 @@ export namespace Components {
     interface NlButton {
         "darkMode": boolean;
         "disabled": boolean;
+        "locale"?: LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "theme": NlTheme;
-        "titleBtn": string;
+        "titleBtn"?: string;
     }
     interface NlChangeAccount {
         "accounts": Info[];
@@ -67,14 +77,14 @@ export namespace Components {
         "theme": 'default' | 'ocean' | 'lemonade' | 'purple';
     }
     interface NlConfirmLogout {
-        "description": string;
-        "titleModal": string;
+        "description"?: string;
+        "titleModal"?: string;
     }
     interface NlConnect {
         "authMethods": AuthMethod[];
         "connectionStringServices": ConnectionString[];
         "hasOTP": boolean;
-        "titleWelcome": string;
+        "titleWelcome"?: string;
     }
     interface NlDialog {
     }
@@ -85,10 +95,11 @@ export namespace Components {
     }
     interface NlImportFlow {
         "keyExportError": string;
+        "keyExportErrorKey"?: MessageKey;
         "keyExportStatus": 'idle' | 'copying' | 'copied' | 'error';
         "services": ConnectionString[];
-        "titleImport": string;
-        "titleInfo": string;
+        "titleImport"?: string;
+        "titleInfo"?: string;
     }
     interface NlInfo {
     }
@@ -98,10 +109,10 @@ export namespace Components {
         "path": string;
     }
     interface NlLocalSignup {
-        "description": string;
-        "descriptionNjump": string;
+        "description"?: string;
+        "descriptionNjump"?: string;
         "signupNjump": boolean;
-        "titleSignup": string;
+        "titleSignup"?: string;
     }
     interface NlLoginStatus {
         "info": RecentType | Info | undefined;
@@ -114,15 +125,15 @@ export namespace Components {
     }
     interface NlOtpMigrate {
         "services": ConnectionString[];
-        "textImport": string;
-        "titleImport": string;
-        "titleInfo": string;
+        "textImport"?: string;
+        "titleImport"?: string;
+        "titleInfo"?: string;
     }
     interface NlPreviouslyLogged {
         "accounts": Info[];
-        "description": string;
+        "description"?: string;
         "recents": RecentType[];
-        "titlePage": string;
+        "titlePage"?: string;
     }
     interface NlSelect {
         "darkMode": boolean;
@@ -131,50 +142,50 @@ export namespace Components {
         "theme": 'default' | 'ocean' | 'lemonade' | 'purple';
     }
     interface NlSignin {
-        "description": string;
-        "titleLogin": string;
+        "description"?: string;
+        "titleLogin"?: string;
     }
     interface NlSigninBunkerUrl {
-        "description": string;
-        "titleLogin": string;
+        "description"?: string;
+        "titleLogin"?: string;
     }
     interface NlSigninConnectionString {
         "connectionString": string;
-        "description": string;
-        "titleLogin": string;
+        "description"?: string;
+        "titleLogin"?: string;
     }
     interface NlSigninNsec {
-        "description": string;
-        "titleLogin": string;
+        "description"?: string;
+        "titleLogin"?: string;
     }
     interface NlSigninOtp {
-        "description": string;
-        "descriptionOTP": string;
-        "titleLogin": string;
-        "titleLoginOTP": string;
+        "description"?: string;
+        "descriptionOTP"?: string;
+        "titleLogin"?: string;
+        "titleLoginOTP"?: string;
     }
     interface NlSigninReadOnly {
-        "description": string;
-        "titleLogin": string;
+        "description"?: string;
+        "titleLogin"?: string;
     }
     interface NlSignup {
         "bunkers": string;
-        "description": string;
-        "titleSignup": string;
+        "description"?: string;
+        "titleSignup"?: string;
     }
     interface NlWelcome {
-        "description": string;
-        "titleWelcome": string;
+        "description"?: string;
+        "titleWelcome"?: string;
     }
     interface NlWelcomeSignin {
         "authMethods": AuthMethod[];
         "hasExtension": boolean;
         "hasOTP": boolean;
-        "titleWelcome": string;
+        "titleWelcome"?: string;
     }
     interface NlWelcomeSignup {
-        "description": string;
-        "titleWelcome": string;
+        "description"?: string;
+        "titleWelcome"?: string;
     }
 }
 export interface NlAuthCustomEvent<T> extends CustomEvent<T> {
@@ -741,6 +752,7 @@ declare namespace LocalJSX {
         "connectionStringServices"?: ConnectionString[];
         "darkMode"?: boolean;
         "error"?: string;
+        "errorKey"?: MessageKey;
         "hasExtension"?: boolean;
         "hasOTP"?: boolean;
         "iframeUrl"?: string;
@@ -748,8 +760,11 @@ declare namespace LocalJSX {
         "isLoadingExtension"?: boolean;
         "isOTP"?: boolean;
         "keyExportError"?: string;
+        "keyExportErrorKey"?: MessageKey;
         "keyExportStatus"?: 'idle' | 'copying' | 'copied' | 'error';
         "localSignup"?: boolean;
+        "locale"?: LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "njumpIframe"?: string;
         "onNlChangeDarkMode"?: (event: NlAuthCustomEvent<boolean>) => void;
         "onNlCloseModal"?: (event: NlAuthCustomEvent<any>) => void;
@@ -768,6 +783,8 @@ declare namespace LocalJSX {
         "hiddenMode"?: boolean;
         "isLoading"?: boolean;
         "isOpen"?: boolean;
+        "locale"?: LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "notify"?: BannerNotify | null;
         "onNlCancelTimeout"?: (event: NlBannerCustomEvent<void>) => void;
         "onNlConfirmLogout"?: (event: NlBannerCustomEvent<string>) => void;
@@ -784,6 +801,8 @@ declare namespace LocalJSX {
     interface NlButton {
         "darkMode"?: boolean;
         "disabled"?: boolean;
+        "locale"?: LocaleSelection;
+        "messages"?: LocaleMessageOverrides;
         "theme"?: NlTheme;
         "titleBtn"?: string;
     }
@@ -819,6 +838,7 @@ declare namespace LocalJSX {
     }
     interface NlImportFlow {
         "keyExportError"?: string;
+        "keyExportErrorKey"?: MessageKey;
         "keyExportStatus"?: 'idle' | 'copying' | 'copied' | 'error';
         "onNlExportKeys"?: (event: NlImportFlowCustomEvent<void>) => void;
         "onNlImportAccount"?: (event: NlImportFlowCustomEvent<ConnectionString>) => void;

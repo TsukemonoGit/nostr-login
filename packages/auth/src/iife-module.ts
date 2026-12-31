@@ -28,6 +28,9 @@ import { AuthMethod } from '@konemono/nostr-login-components/dist/types/types';
       const theme = cs.getAttribute('data-theme');
       if (theme) options.theme = theme;
 
+      const locale = cs.getAttribute('data-locale');
+      if (locale) options.locale = locale;
+
       const noBanner = cs.getAttribute('data-no-banner');
       if (noBanner) options.noBanner = noBanner === 'true';
 

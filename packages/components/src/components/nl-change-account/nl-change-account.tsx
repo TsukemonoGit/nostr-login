@@ -1,5 +1,6 @@
 import { Component, h, Listen, Prop, State, Watch, Element, Event, EventEmitter } from '@stencil/core';
 import { Info } from '@/types';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-change-account',
@@ -86,7 +87,7 @@ export class NLChangeAccount {
             type="button"
             class="nl-select peer py-3 px-4 flex items-center w-full justify-between border-transparent rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none dark:border-transparent"
           >
-            <span class="text-gray-500">Switch profile</span>
+            <span class="text-gray-500">{translate(this.element, 'auth.switchProfile')}</span>
             <svg
               class={arrowClass}
               xmlns="http://www.w3.org/2000/svg"
@@ -114,7 +115,7 @@ export class NLChangeAccount {
                   <li onClick={() => this.handleChange(el)} class="nl-select-option flex cursor-pointer items-center gap-x-3.5 py-2 px-3 rounded-lg text-sm">
                     <div class="uppercase font-bold w-full max-w-6 h-6 rounded-full border border-gray-400 flex justify-center items-center">
                       {isShowImg ? (
-                        <img class="w-full rounded-full" src={el.picture} alt="Logo" />
+                        <img class="w-full rounded-full" src={el.picture} alt={translate(this.element, 'common.profilePicture')} />
                       ) : isShowUserName ? (
                         userName[0]
                       ) : (
@@ -143,7 +144,7 @@ export class NLChangeAccount {
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                   </svg>
                 </div>
-                Add profile
+                {translate(this.element, 'auth.addAnotherProfileLink')}
               </div>
             </li>
           </ul>

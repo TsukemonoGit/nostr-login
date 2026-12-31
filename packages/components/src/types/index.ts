@@ -73,6 +73,8 @@ export type RecentType = Pick<Info, 'nip05' | 'picture' | 'pubkey' | 'name' | 'b
 
 export type NlTheme = 'default' | 'ocean' | 'lemonade' | 'purple' | 'crab';
 
+export type { LocaleMessageOverrides, LocaleSelection, MessageKey } from '@/i18n';
+
 export interface ConnectionString {
   name: string;
   img: string;

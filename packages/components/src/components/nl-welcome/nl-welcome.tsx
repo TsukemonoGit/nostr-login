@@ -1,6 +1,7 @@
-import { Component, Fragment, h, Prop } from '@stencil/core';
+import { Component, Element, Fragment, h, Prop } from '@stencil/core';
 import { CURRENT_MODULE } from '@/types';
 import { state } from '@/store';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-welcome',
@@ -8,8 +9,9 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlWelcome {
-  @Prop() titleWelcome = 'Welcome to Nostr!';
-  @Prop() description = 'This website is part of the Nostr network. Log in with your Nostr profile or sign up to join.';
+  @Element() element: HTMLElement;
+  @Prop() titleWelcome?: string;
+  @Prop() description?: string;
 
   handleChangeScreen(screen) {
     state.path = [...state.path, screen];
@@ -19,13 +21,13 @@ export class NlWelcome {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-4xl">{this.titleWelcome}</h1>
-          <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{this.description}</p>
+          <h1 class="nl-title font-bold text-center text-4xl">{this.titleWelcome ?? translate(this.element, 'welcome.title')}</h1>
+          <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{this.description ?? translate(this.element, 'welcome.description')}</p>
         </div>
 
         <div class="max-w-52 mx-auto pb-5">
           <div class="flex gap-3 flex-col mb-2">
-            <button-base titleBtn="Log in" onClick={() => this.handleChangeScreen(CURRENT_MODULE.WELCOME_LOGIN)}>
+            <button-base titleBtn={translate(this.element, 'welcome.logIn')} onClick={() => this.handleChangeScreen(CURRENT_MODULE.WELCOME_LOGIN)}>
               <svg style={{ display: 'none' }} slot="icon-start" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path
                   stroke-linecap="round"
@@ -38,7 +40,7 @@ export class NlWelcome {
 
           {/* <div class="nl-divider py-3 flex items-center text-xs uppercase before:flex-[1_1_0%] before:border-t before:me-6 after:flex-[1_1_0%] after:border-t  after:ms-6">Or</div> */}
 
-          <button-base onClick={() => this.handleChangeScreen(CURRENT_MODULE.WELCOME_SIGNUP)} titleBtn="Sign up">
+          <button-base onClick={() => this.handleChangeScreen(CURRENT_MODULE.WELCOME_SIGNUP)} titleBtn={translate(this.element, 'welcome.signUp')}>
             <svg style={{ display: 'none' }} slot="icon-start" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path
                 stroke-linecap="round"

@@ -1,6 +1,7 @@
-import { Component, h, Fragment, Prop, Event, EventEmitter, Watch } from '@stencil/core';
+import { Component, Element, h, Fragment, Prop, Event, EventEmitter, Watch } from '@stencil/core';
 import { CURRENT_MODULE, Info, RecentType } from '@/types';
 import { state } from '@/store';
+import { translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-previously-logged',
@@ -8,8 +9,9 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlPreviouslyLogged {
-  @Prop() titlePage = 'Your profiles';
-  @Prop() description = 'Switch between active profiles or choose a recent one for fast login.';
+  @Element() element: HTMLElement;
+  @Prop() titlePage?: string;
+  @Prop() description?: string;
 
   @Prop() accounts: Info[] = [];
   @Prop() recents: RecentType[] = [];
@@ -46,10 +48,7 @@ export class NlPreviouslyLogged {
   handleRemoveAccount(user: Info) {
     // local は鍵そのものが消える。connect は保存済みの接続情報が消える。
     // どちらも取り消せないので確認する（死んだ接続の掃除が主な用途）。
-    const message =
-      user.authMethod === 'local'
-        ? 'Delete this profile and its keys from this browser? This cannot be undone.'
-        : 'Remove this profile and its saved connection from this browser? You can log in again with your signer app.';
+    const message = user.authMethod === 'local' ? translate(this.element, 'auth.removeLocalProfileConfirm') : translate(this.element, 'auth.removeRemoteProfileConfirm');
     if (!window.confirm(message)) return;
     this.nlRemoveAccount.emit(user);
   }
@@ -66,13 +65,13 @@ export class NlPreviouslyLogged {
     return (
       <Fragment>
         <div class="p-4 pt-0 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-4xl">{this.titlePage}</h1>
-          <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{this.description}</p>
+          <h1 class="nl-title font-bold text-center text-4xl">{this.titlePage ?? translate(this.element, 'auth.yourProfiles')}</h1>
+          <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{this.description ?? translate(this.element, 'auth.switchProfilesDescription')}</p>
         </div>
         <div class="p-4">
           {Boolean(this.accounts.length) && (
             <div class="max-w-96 mx-auto">
-              <p class="nl-description font-medium text-sm pb-1.5">Active profiles</p>
+              <p class="nl-description font-medium text-sm pb-1.5">{translate(this.element, 'auth.activeProfiles')}</p>
               <ul class="p-2 rounded-lg border border-blue-200 flex flex-col w-full gap-0.5">
                 {this.accounts.map(el => {
                   const isShowImg = Boolean(el?.picture);
@@ -91,7 +90,7 @@ export class NlPreviouslyLogged {
                           </div>
                           <div class="group-hover:border-blue-400 uppercase font-bold w-full h-full rounded-full border border-gray-400 flex justify-center items-center">
                             {isShowImg ? (
-                              <img class="w-full rounded-full" src={el.picture} alt="Logo" />
+                              <img class="w-full rounded-full" src={el.picture} alt={translate(this.element, 'common.profilePicture')} />
                             ) : isShowUserName ? (
                               userName[0]
                             ) : (
@@ -113,8 +112,8 @@ export class NlPreviouslyLogged {
                       </div>
                       <button
                         type="button"
-                        aria-label="Remove profile"
-                        title="Remove profile"
+                        aria-label={translate(this.element, 'auth.removeProfile')}
+                        title={translate(this.element, 'auth.removeProfile')}
                         onClick={e => {
                           e.stopPropagation();
                           this.handleRemoveAccount(el);
@@ -138,7 +137,7 @@ export class NlPreviouslyLogged {
 
           {Boolean(this.recents.length) && (
             <div class="max-w-96 mx-auto pt-5">
-              <p class="nl-description font-medium text-sm pb-1.5">Recent profiles</p>
+              <p class="nl-description font-medium text-sm pb-1.5">{translate(this.element, 'auth.recentProfiles')}</p>
               <ul class="p-2 rounded-lg border border-gray-200 flex flex-col w-full gap-0.5">
                 {this.recents.map(el => {
                   const isShowImg = Boolean(el?.picture);
@@ -158,7 +157,7 @@ export class NlPreviouslyLogged {
                         </div>
                         <div class="uppercase font-bold w-full h-full rounded-full border border-gray-400 flex justify-center items-center">
                           {isShowImg ? (
-                            <img class="w-full rounded-full" src={el.picture} alt="Logo" />
+                            <img class="w-full rounded-full" src={el.picture} alt={translate(this.element, 'common.profilePicture')} />
                           ) : isShowUserName ? (
                             userName[0]
                           ) : (
@@ -178,8 +177,8 @@ export class NlPreviouslyLogged {
                       </div>
                       <button
                         type="button"
-                        aria-label="Remove recent profile"
-                        title="Remove recent profile"
+                        aria-label={translate(this.element, 'auth.removeRecentProfile')}
+                        title={translate(this.element, 'auth.removeRecentProfile')}
                         onClick={e => {
                           e.stopPropagation();
                           this.handleRemoveRecent(el);
@@ -203,10 +202,13 @@ export class NlPreviouslyLogged {
         </div>
         <div class="p-4 overflow-y-auto">
           <p class="nl-footer font-light text-center text-sm max-w-96 mx-auto">
-            You can also{' '}
-            <span onClick={() => this.handleGoToWelcome()} class="cursor-pointer pb-3 text-blue-500">
-              add another profile
-            </span>
+            {translateRich(this.element, 'auth.addAnotherProfile', {
+              addProfileLink: (
+                <span onClick={() => this.handleGoToWelcome()} class="cursor-pointer pb-3 text-blue-500">
+                  {translate(this.element, 'auth.addAnotherProfileLink')}
+                </span>
+              ),
+            })}
           </p>
         </div>
       </Fragment>

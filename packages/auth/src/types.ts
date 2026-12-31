@@ -1,4 +1,13 @@
-import { Info, AuthMethod, ConnectionString, RecentType, BannerNotify } from '@konemono/nostr-login-components/dist/types/types';
+import {
+  Info,
+  AuthMethod,
+  ConnectionString,
+  RecentType,
+  BannerNotify,
+  LocaleMessageOverrides,
+  LocaleSelection,
+  MessageKey,
+} from '@konemono/nostr-login-components/dist/types/types';
 
 export interface NostrLoginAuthOptions {
   localNsec?: string;
@@ -30,6 +39,8 @@ export type StartScreens =
 
 export interface NostrLoginOptions {
   // optional
+  locale?: LocaleSelection;
+  messages?: LocaleMessageOverrides;
   theme?: string;
   startScreen?: StartScreens;
   bunkers?: string;
@@ -59,8 +70,9 @@ export interface NostrLoginOptions {
   otpRequestUrl?: string;
   otpReplyUrl?: string;
 
-  // welcome screen's title/desc
+  // @deprecated Use locale-specific messages overrides instead.
   title?: string;
+  // @deprecated Use locale-specific messages overrides instead.
   description?: string;
 
   // comma-separated list of relays added
@@ -87,6 +99,8 @@ export interface NostrLoginOptions {
 }
 
 export interface IBanner {
+  locale?: LocaleSelection;
+  messages?: LocaleMessageOverrides;
   userInfo?: Info | null;
   titleBanner?: string;
   isLoading?: boolean;
@@ -100,6 +114,8 @@ export interface IBanner {
 export type TypeBanner = IBanner & HTMLElement;
 
 export interface IModal {
+  locale?: LocaleSelection;
+  messages?: LocaleMessageOverrides;
   authUrl?: string;
   iframeUrl?: string;
   isLoading?: boolean;
@@ -112,6 +128,7 @@ export interface IModal {
   hasExtension?: boolean;
   hasOTP?: boolean;
   error?: string;
+  errorKey?: MessageKey;
   signupNameIsAvailable?: string | boolean;
   loginIsGood?: string | boolean;
   recents?: RecentType[];
@@ -123,6 +140,7 @@ export interface IModal {
   connectionStringServices?: ConnectionString[];
   keyExportStatus?: 'idle' | 'copying' | 'copied' | 'error';
   keyExportError?: string;
+  keyExportErrorKey?: MessageKey;
 }
 
 export type TypeModal = IModal & HTMLElement;

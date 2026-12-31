@@ -1,6 +1,7 @@
-import { Component, Event, EventEmitter, Fragment, h, Listen, Prop, Watch } from '@stencil/core';
-import { AuthMethod, ConnectionString, CURRENT_MODULE, Info, NlTheme, RecentType } from '@/types';
+import { Component, Element, Event, EventEmitter, Fragment, h, Listen, Prop, Watch } from '@stencil/core';
+import { AuthMethod, ConnectionString, CURRENT_MODULE, Info, MessageKey, NlTheme, RecentType } from '@/types';
 import { state } from '@/store';
+import { getLocaleDirection, getLocaleMessageOverride, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-auth',
@@ -8,7 +9,10 @@ import { state } from '@/store';
   shadow: true,
 })
 export class NlAuth {
+  @Element() element: HTMLElement;
   @Prop({ mutable: true }) theme: NlTheme = 'default';
+  @Prop() locale: LocaleSelection = 'en';
+  @Prop() messages?: LocaleMessageOverrides;
   @Prop() bunkers: string = '';
   @Prop() startScreen: string = CURRENT_MODULE.WELCOME;
   @Prop() authMethods: AuthMethod[] = [];
@@ -19,7 +23,8 @@ export class NlAuth {
   @Prop() isOTP: boolean = false;
   @Prop() authUrl: string = '';
   @Prop() iframeUrl: string = '';
-  @Prop() error: string = '';
+  @Prop({ mutable: true }) error: string = '';
+  @Prop({ mutable: true }) errorKey?: MessageKey;
   @Prop() localSignup: boolean = false;
   @Prop() signupNjump: boolean = false;
   @Prop() njumpIframe: string = '';
@@ -32,6 +37,7 @@ export class NlAuth {
   @Prop() connectionStringServices: ConnectionString[] = [];
   @Prop() keyExportStatus: 'idle' | 'copying' | 'copied' | 'error' = 'idle';
   @Prop() keyExportError: string = '';
+  @Prop() keyExportErrorKey?: MessageKey;
 
   @Event() nlCloseModal: EventEmitter;
   @Event() nlChangeDarkMode: EventEmitter<boolean>;
@@ -81,6 +87,12 @@ export class NlAuth {
     state.error = newValue;
   }
 
+  @Watch('errorKey')
+  watchErrorKeyHandler(newValue?: MessageKey) {
+    state.errorKey = newValue || '';
+    if (newValue) state.error = '';
+  }
+
   handleClose() {
     this.nlCloseModal.emit();
   }
@@ -93,6 +105,7 @@ export class NlAuth {
     // init state
     state.path = [this.startScreen as CURRENT_MODULE];
     state.error = '';
+    state.errorKey = '';
     state.iframeUrl = '';
     state.authUrl = '';
     state.isLoading = false;
@@ -111,6 +124,10 @@ export class NlAuth {
     state.isLoadingExtension = false;
     state.authUrl = '';
     state.isOTP = false;
+    this.errorKey = undefined;
+    this.error = '';
+    state.errorKey = '';
+    state.error = '';
   }
 
   switchSignSignUpStrategy(str: CURRENT_MODULE) {
@@ -126,6 +143,9 @@ export class NlAuth {
   render() {
     const classWrapper = `w-full h-full fixed top-0 start-0 z-[80] overflow-x-hidden overflow-y-auto flex items-center ${this.darkMode ? 'dark' : ''}`;
     const currentModule = state.path.at(-1);
+    const locale = resolveLocale(this.locale, this.messages);
+    const localizedWelcomeTitle = getLocaleMessageOverride(this.messages, locale, 'welcome.title');
+    const localizedWelcomeDescription = getLocaleMessageOverride(this.messages, locale, 'welcome.description');
 
     if (currentModule !== this.prevPath && this.prevPath === CURRENT_MODULE.CONNECTION_STRING) {
       this.nlNostrConnectDefaultCancel.emit();
@@ -137,7 +157,12 @@ export class NlAuth {
 
       switch (currentModule) {
         case CURRENT_MODULE.WELCOME:
-          return <nl-welcome titleWelcome={this.welcomeTitle || undefined} description={this.welcomeDescription || undefined} />;
+          return (
+            <nl-welcome
+              titleWelcome={localizedWelcomeTitle === undefined ? this.welcomeTitle || undefined : undefined}
+              description={localizedWelcomeDescription === undefined ? this.welcomeDescription || undefined : undefined}
+            />
+          );
         case CURRENT_MODULE.LOGIN:
           return <nl-signin />;
         case CURRENT_MODULE.SIGNUP:
@@ -147,7 +172,14 @@ export class NlAuth {
         case CURRENT_MODULE.CONFIRM_LOGOUT:
           return <nl-confirm-logout />;
         case CURRENT_MODULE.IMPORT_FLOW:
-          return <nl-import-flow services={this.connectionStringServices} keyExportStatus={this.keyExportStatus} keyExportError={this.keyExportError} />;
+          return (
+            <nl-import-flow
+              services={this.connectionStringServices}
+              keyExportStatus={this.keyExportStatus}
+              keyExportError={this.keyExportError}
+              keyExportErrorKey={this.keyExportErrorKey}
+            />
+          );
         case CURRENT_MODULE.IMPORT_OTP:
           return <nl-otp-migrate services={this.connectionStringServices} />;
         case CURRENT_MODULE.INFO:
@@ -194,7 +226,7 @@ export class NlAuth {
       (!this.authMethods.length || (!this.localSignup && this.authMethods.includes('connect')) || (this.localSignup && this.authMethods.includes('local')));
 
     return (
-      <div class={`theme-${this.theme}`} dir="ltr">
+      <div class={`theme-${this.theme}`} lang={locale} dir={getLocaleDirection(locale)}>
         <div class={classWrapper} role="dialog" aria-modal="true" aria-label="Nostr Login">
           <div onClick={() => this.handleClose()} class="absolute top-0 left-0 w-full h-full bg-gray-500 bg-opacity-75 z-[80]" />
 
@@ -219,7 +251,7 @@ export class NlAuth {
                   type="button"
                   class="nl-action-button flex justify-center items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent"
                 >
-                  <span class="sr-only">Change theme</span>
+                  <span class="sr-only">{translate(this.element, 'common.changeTheme')}</span>
                   {this.darkMode ? (
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="flex-shrink-0 w-5 h-5">
                       <path
@@ -244,7 +276,7 @@ export class NlAuth {
                     type="button"
                     class="nl-action-button flex justify-center items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent"
                   >
-                    <span class="sr-only">Info</span>
+                    <span class="sr-only">{translate(this.element, 'common.info')}</span>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="flex-shrink-0 w-5 h-5">
                       <path
                         stroke-linecap="round"
@@ -259,7 +291,7 @@ export class NlAuth {
                   type="button"
                   class="nl-action-button flex justify-center items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent"
                 >
-                  <span class="sr-only">Close</span>
+                  <span class="sr-only">{translate(this.element, 'common.close')}</span>
                   <svg
                     class="flex-shrink-0 w-5 h-5"
                     xmlns="http://www.w3.org/2000/svg"
@@ -286,7 +318,7 @@ export class NlAuth {
                   class="nl-action-button flex justify-center items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent  dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600"
                   data-hs-overlay="#hs-vertically-centered-modal"
                 >
-                  <span class="sr-only">Back</span>
+                  <span class="sr-only">{translate(this.element, 'common.back')}</span>
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="flex-shrink-0 w-5 h-5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
                   </svg>
@@ -303,27 +335,31 @@ export class NlAuth {
                     {currentModule === CURRENT_MODULE.WELCOME_SIGNUP || currentModule === CURRENT_MODULE.SIGNUP || currentModule === CURRENT_MODULE.LOCAL_SIGNUP ? (
                       <div class="p-4 overflow-y-auto">
                         <p class="nl-footer font-light text-center text-sm pt-3 max-w-96 mx-auto">
-                          If you already have a profile please{' '}
-                          <span onClick={() => this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_LOGIN)} class="cursor-pointer text-blue-400">
-                            log in
-                          </span>
-                          .
+                          {translateRich(this.element, 'auth.signUpFooter', {
+                            logInLink: (
+                              <span onClick={() => this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_LOGIN)} class="cursor-pointer text-blue-400">
+                                {translate(this.element, 'auth.logInLink')}
+                              </span>
+                            ),
+                          })}
                         </p>
                       </div>
                     ) : (
                       showSignup && (
                         <div class="p-4 overflow-y-auto">
                           <p class="nl-footer font-light text-center text-sm pt-3 max-w-96 mx-auto">
-                            If you don't have a profile please{' '}
-                            <span
-                              onClick={() =>
-                                this.localSignup ? this.switchSignSignUpStrategy(CURRENT_MODULE.LOCAL_SIGNUP) : this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_SIGNUP)
-                              }
-                              class="cursor-pointer text-blue-400"
-                            >
-                              sign up
-                            </span>
-                            .
+                            {translateRich(this.element, 'auth.logInFooter', {
+                              signUpLink: (
+                                <span
+                                  onClick={() =>
+                                    this.localSignup ? this.switchSignSignUpStrategy(CURRENT_MODULE.LOCAL_SIGNUP) : this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_SIGNUP)
+                                  }
+                                  class="cursor-pointer text-blue-400"
+                                >
+                                  {translate(this.element, 'auth.signUpLink')}
+                                </span>
+                              ),
+                            })}
                           </p>
                         </div>
                       )

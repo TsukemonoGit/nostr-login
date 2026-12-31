@@ -1,5 +1,6 @@
-import { Component, Event, EventEmitter, Fragment, h, Prop, State, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Fragment, h, Prop, State, Watch } from '@stencil/core';
 import { BannerNotify, BannerNotifyMode, Info, METHOD_MODULE, NlTheme } from '@/types';
+import { getLocaleDirection, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate } from '@/i18n';
 
 @Component({
   tag: 'nl-banner',
@@ -7,7 +8,10 @@ import { BannerNotify, BannerNotifyMode, Info, METHOD_MODULE, NlTheme } from '@/
   shadow: true,
 })
 export class NlBanner {
+  @Element() element: HTMLElement;
   @Prop({ mutable: true }) theme: NlTheme = 'default';
+  @Prop() locale: LocaleSelection = 'en';
+  @Prop() messages?: LocaleMessageOverrides;
   @Prop({ mutable: true }) darkMode: boolean = false;
   @Prop({ mutable: true }) hiddenMode: boolean = false;
   @Prop() titleBanner: string = '';
@@ -99,6 +103,7 @@ export class NlBanner {
   }
 
   render() {
+    const locale = resolveLocale(this.locale, this.messages);
     const isShowImg = Boolean(this.userInfo?.picture);
     const userName = this.userInfo?.name || this.userInfo?.nip05?.split('@')?.[0] || this.userInfo?.pubkey || '';
     const isShowUserName = Boolean(userName);
@@ -119,7 +124,7 @@ export class NlBanner {
             <span
               class={`${this.isLoading ? 'w-5 h-5 border-[2px] mr-3.5 ml-[2px] opacity-1' : 'w-0 h-0 border-[0px] mr-0 opacity-0 ml-0'} animate-spin transition-all duration-300 ease-in-out inline-block border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full`}
               role="status"
-              aria-label="loading"
+              aria-label={translate(this.element, 'common.loading')}
             ></span>
 
             {this.userInfo ? (
@@ -128,7 +133,12 @@ export class NlBanner {
                   this.isUserImgError ? (
                     defaultUserAvatar
                   ) : (
-                    <img class="w-full rounded-full" src={this.userInfo.picture} alt="Logo" onError={() => (this.isUserImgError = true)} />
+                    <img
+                      class="w-full rounded-full"
+                      src={this.userInfo.picture}
+                      alt={translate(this.element, 'common.profilePicture')}
+                      onError={() => (this.isUserImgError = true)}
+                    />
                   )
                 ) : isShowUserName ? (
                   userName[0]
@@ -163,7 +173,7 @@ export class NlBanner {
           type="button"
           class={`${this.isOpen ? 'z-20' : 'z-0'} nl-action-button absolute right-2 top-2 z-0 show-slow grid place-items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent`}
         >
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{translate(this.element, 'common.close')}</span>
           <svg
             class="flex-shrink-0 w-5 h-5"
             xmlns="http://www.w3.org/2000/svg"
@@ -194,7 +204,7 @@ export class NlBanner {
                 </svg>
               </div>
               <p class="mb-2 text-center max-w-40 min-w-40 mx-auto">
-                {this.mode === 'timeout' ? 'No response from signer. Check your key storage app.' : `Confirmation required at ${this.domain}`}
+                {translate(this.element, this.mode === 'timeout' ? 'auth.noResponseFromSigner' : 'auth.confirmationRequired', { domain: this.domain })}
               </p>
 
               {this.mode === 'timeout' ? (
@@ -205,20 +215,20 @@ export class NlBanner {
                     target="_blank"
                     class="nl-button text-nowrap py-2.5 px-3 w-full inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg disabled:opacity-50 disabled:pointer-events-none dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600 mb-2"
                   >
-                    Go to {this.domain}
+                    {translate(this.element, 'auth.goToDomain', { domain: this.domain })}
                   </a>
                   <button-base
                     onClick={() => {
                       this.nlCancelTimeout.emit();
                       this.handleClose();
                     }}
-                    titleBtn="Cancel"
+                    titleBtn={translate(this.element, 'common.cancel')}
                   />
                 </div>
               ) : this.mode === 'rebind' ? (
                 <iframe src={this.url} width={'180'} height={'80'} frameBorder={'0'}></iframe>
               ) : (
-                <button-base onClick={() => this.handleConfirm()} titleBtn="Confirm" />
+                <button-base onClick={() => this.handleConfirm()} titleBtn={translate(this.element, 'common.confirm')} />
               )}
             </div>
           ) : (
@@ -239,7 +249,7 @@ export class NlBanner {
                     )} */}
                 {!this.userInfo ? (
                   <div>
-                    <button-base onClick={() => this.handleLogin()} titleBtn="Log in">
+                    <button-base onClick={() => this.handleLogin()} titleBtn={translate(this.element, 'auth.logIn')}>
                       <svg
                         style={{ display: 'none' }}
                         slot="icon-start"
@@ -257,7 +267,7 @@ export class NlBanner {
                         />
                       </svg>
                     </button-base>
-                    <button-base onClick={() => this.handleSignup()} titleBtn="Sign up">
+                    <button-base onClick={() => this.handleSignup()} titleBtn={translate(this.element, 'auth.signUpLink')}>
                       <svg
                         style={{ display: 'none' }}
                         slot="icon-start"
@@ -278,8 +288,8 @@ export class NlBanner {
                   </div>
                 ) : (
                   <div class="flex flex-col gap-2">
-                    {this.userInfo.authMethod === 'local' && <button-base onClick={() => this.handleImport()} titleBtn="Back up keys" />}
-                    <button-base onClick={() => this.handleLogout()} titleBtn="Log out" />
+                    {this.userInfo.authMethod === 'local' && <button-base onClick={() => this.handleImport()} titleBtn={translate(this.element, 'auth.backupKey')} />}
+                    <button-base onClick={() => this.handleLogout()} titleBtn={translate(this.element, 'auth.logOut')} />
                   </div>
                 )}
               </div>
@@ -318,7 +328,7 @@ export class NlBanner {
 
     return (
       <div class={`theme-${this.theme} ${!this.isOpen && this.hiddenMode ? 'hidden' : ''}`}>
-        <div class={this.darkMode && 'dark'} dir="ltr">
+        <div class={this.darkMode && 'dark'} lang={locale} dir={getLocaleDirection(locale)}>
           {this.isOpenConfirm && needDialog ? (
             <nl-dialog>
               <div
