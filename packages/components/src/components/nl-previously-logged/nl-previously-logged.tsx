@@ -1,7 +1,7 @@
 import { Component, Element, h, Fragment, Prop, Event, EventEmitter, Watch } from '@stencil/core';
 import { CURRENT_MODULE, Info, RecentType } from '@/types';
 import { state } from '@/store';
-import { translate } from '@/i18n';
+import { translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-previously-logged',
@@ -202,11 +202,13 @@ export class NlPreviouslyLogged {
         </div>
         <div class="p-4 overflow-y-auto">
           <p class="nl-footer font-light text-center text-sm max-w-96 mx-auto">
-            {translate(this.element, 'auth.addAnotherProfilePrefix')}{' '}
-            <span onClick={() => this.handleGoToWelcome()} class="cursor-pointer pb-3 text-blue-500">
-              {translate(this.element, 'auth.addAnotherProfileLink')}
-            </span>
-            {translate(this.element, 'auth.addAnotherProfileSuffix')}
+            {translateRich(this.element, 'auth.addAnotherProfile', {
+              addProfileLink: (
+                <span onClick={() => this.handleGoToWelcome()} class="cursor-pointer pb-3 text-blue-500">
+                  {translate(this.element, 'auth.addAnotherProfileLink')}
+                </span>
+              ),
+            })}
           </p>
         </div>
       </Fragment>

@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, Fragment, h, Listen, Prop, Watch } from '@stencil/core';
 import { AuthMethod, ConnectionString, CURRENT_MODULE, Info, MessageKey, NlTheme, RecentType } from '@/types';
 import { state } from '@/store';
-import { getLocaleDirection, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate } from '@/i18n';
+import { getLocaleDirection, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-auth',
@@ -333,27 +333,31 @@ export class NlAuth {
                     {currentModule === CURRENT_MODULE.WELCOME_SIGNUP || currentModule === CURRENT_MODULE.SIGNUP || currentModule === CURRENT_MODULE.LOCAL_SIGNUP ? (
                       <div class="p-4 overflow-y-auto">
                         <p class="nl-footer font-light text-center text-sm pt-3 max-w-96 mx-auto">
-                          {translate(this.element, 'auth.signUpFooterPrefix')}{' '}
-                          <span onClick={() => this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_LOGIN)} class="cursor-pointer text-blue-400">
-                            {translate(this.element, 'auth.logInLink')}
-                          </span>
-                          {translate(this.element, 'auth.signUpFooterSuffix')}
+                          {translateRich(this.element, 'auth.signUpFooter', {
+                            logInLink: (
+                              <span onClick={() => this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_LOGIN)} class="cursor-pointer text-blue-400">
+                                {translate(this.element, 'auth.logInLink')}
+                              </span>
+                            ),
+                          })}
                         </p>
                       </div>
                     ) : (
                       showSignup && (
                         <div class="p-4 overflow-y-auto">
                           <p class="nl-footer font-light text-center text-sm pt-3 max-w-96 mx-auto">
-                            {translate(this.element, 'auth.logInFooterPrefix')}{' '}
-                            <span
-                              onClick={() =>
-                                this.localSignup ? this.switchSignSignUpStrategy(CURRENT_MODULE.LOCAL_SIGNUP) : this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_SIGNUP)
-                              }
-                              class="cursor-pointer text-blue-400"
-                            >
-                              {translate(this.element, 'auth.signUpLink')}
-                            </span>
-                            {translate(this.element, 'auth.logInFooterSuffix')}
+                            {translateRich(this.element, 'auth.logInFooter', {
+                              signUpLink: (
+                                <span
+                                  onClick={() =>
+                                    this.localSignup ? this.switchSignSignUpStrategy(CURRENT_MODULE.LOCAL_SIGNUP) : this.switchSignSignUpStrategy(CURRENT_MODULE.WELCOME_SIGNUP)
+                                  }
+                                  class="cursor-pointer text-blue-400"
+                                >
+                                  {translate(this.element, 'auth.signUpLink')}
+                                </span>
+                              ),
+                            })}
                           </p>
                         </div>
                       )

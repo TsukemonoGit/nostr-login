@@ -202,6 +202,8 @@ initNostrLogin({
 
 `messages` is a partial catalog keyed by locale and message ID. Missing entries use the built-in catalog, then English. Applications can provide a partial catalog for an additional locale through the same API. The legacy `title` and `description` options remain for migration, but new integrations should use `messages`. Script-tag integrations can select a locale with `data-locale="ja"` or `data-locale="auto"`.
 
+Messages support ICU MessageFormat variables such as `{name}`. Messages with links use named placeholders such as `{learnMoreLink}` whose values are link elements created by the library. Preserve placeholder names when translating, but move them to the natural position for each language. See the [English catalog](../components/src/i18n/messages/en.ts) for the supported keys and placeholders.
+
 ### startScreen values
 
 `welcome` · `welcome-login` · `welcome-signup` · `signup` · `local-signup` · `login` · `otp` · `connect` · `login-bunker-url` · `login-read-only` · `connection-string` · `switch-account` · `import`

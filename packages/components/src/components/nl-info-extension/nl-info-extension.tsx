@@ -1,6 +1,6 @@
 import { Component, Element, h } from '@stencil/core';
 import { state } from '@/store';
-import { translate } from '@/i18n';
+import { translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-info-extension',
@@ -31,19 +31,23 @@ export class NlInfoExtension {
           <div>
             <h1 class="nl-title font-bold text-center text-4xl">{translate(this.element, 'auth.installExtensionTitle')}</h1>
             <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">
-              {translate(this.element, 'auth.extensionSuggestionsPrefix')}{' '}
-              <a href="https://getalby.com" target="_blank">
-                Alby
-              </a>
-              ,{' '}
-              <a href="https://chromewebstore.google.com/detail/nos2x/kpgefcfmnafjgpblomihpgmejjdanjjp" target="_blank">
-                nos2x
-              </a>{' '}
-              {translate(this.element, 'auth.extensionSuggestionsMiddle')}{' '}
-              <a href="https://apps.apple.com/us/app/nostore/id1666553677" target="_blank">
-                Nostore
-              </a>
-              {translate(this.element, 'auth.extensionSuggestionsSuffix')}
+              {translateRich(this.element, 'auth.tryExtensions', {
+                albyLink: (
+                  <a href="https://getalby.com" target="_blank" rel="noopener noreferrer">
+                    Alby
+                  </a>
+                ),
+                nos2xLink: (
+                  <a href="https://chromewebstore.google.com/detail/nos2x/kpgefcfmnafjgpblomihpgmejjdanjjp" target="_blank" rel="noopener noreferrer">
+                    nos2x
+                  </a>
+                ),
+                nostoreLink: (
+                  <a href="https://apps.apple.com/us/app/nostore/id1666553677" target="_blank" rel="noopener noreferrer">
+                    Nostore
+                  </a>
+                ),
+              })}
             </p>
           </div>
         )}

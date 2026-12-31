@@ -145,6 +145,8 @@ initNostrLogin({
 
 `messages` は locale ごとの部分辞書です。省略したキーは組み込み辞書から補われます。独自の言語を指定する場合も同じ API を利用でき、未指定の文言は英語にフォールバックします。`title` / `description` は移行用に残していますが、新しいコードでは `messages` を使用してください。スクリプトタグ利用時は `data-locale="ja"` または `data-locale="auto"` で言語を指定できます。
 
+メッセージは ICU MessageFormat に対応し、値は `{name}` で差し込めます。リンクを含むメッセージでは `{learnMoreLink}` のようなプレースホルダーにコード側で作ったリンク要素を渡します。翻訳時はプレースホルダー名を維持し、文中の位置は各言語に合わせて変更してください。対象キーと名前は[英語カタログ](./packages/components/src/i18n/messages/en.ts)を参照してください。
+
 ### startScreen の選択肢
 
 `welcome` · `welcome-login` · `welcome-signup` · `signup` · `local-signup` · `login` · `login-nsec` · `otp` · `connect` · `login-bunker-url` · `login-read-only` · `connection-string` · `switch-account` · `import`
