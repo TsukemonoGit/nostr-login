@@ -113,9 +113,9 @@ export class NLChangeAccount {
 
                 return (
                   <li onClick={() => this.handleChange(el)} class="nl-select-option flex cursor-pointer items-center gap-x-3.5 py-2 px-3 rounded-lg text-sm">
-                    <div class="account-avatar uppercase font-bold rounded-full border border-gray-400 flex justify-center items-center">
+                    <div class="flex-shrink-0 w-6 h-6 uppercase font-bold rounded-full border border-gray-400 flex justify-center items-center">
                       {isShowImg ? (
-                        <img src={el.picture} alt={translate(this.element, 'common.profilePicture')} />
+                        <img class="w-full h-full object-cover rounded-full" src={el.picture} alt={translate(this.element, 'common.profilePicture')} />
                       ) : isShowUserName ? (
                         userName[0]
                       ) : (
