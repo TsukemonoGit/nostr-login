@@ -1,6 +1,7 @@
-import { Component, Event, EventEmitter, Prop, h } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Prop, h } from '@stencil/core';
 import { state } from '@/store';
-import { CURRENT_MODULE } from '@/types';
+import { CURRENT_MODULE, MessageKey } from '@/types';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-loading',
@@ -8,6 +9,7 @@ import { CURRENT_MODULE } from '@/types';
   shadow: false,
 })
 export class NlLoading {
+  @Element() element: HTMLElement;
   @Event() nlStopFetch: EventEmitter<boolean>;
   @Event() nlContinue: EventEmitter<boolean>;
   @Prop() path: string;
@@ -24,21 +26,21 @@ export class NlLoading {
   }
 
   render() {
-    let title = 'Connecting...';
-    let text = 'Establishing connection to your key storage.';
+    let title: MessageKey | '' = 'auth.loadingConnectionTitle';
+    let text: MessageKey | '' = 'auth.loadingConnectionDescription';
     if (state.njumpIframe) {
       title = '';
       text = '';
     } else if (this.path === CURRENT_MODULE.LOCAL_SIGNUP) {
-      title = 'Creating...';
-      text = 'Publishing your profile on Nostr.';
+      title = 'auth.creatingTitle';
+      text = 'auth.creatingDescription';
     } else if (state.authUrl) {
       if (state.isLoading) {
-        title = 'Confirming...';
-        text = 'Please confirm the connection in your key storage app.';
+        title = 'auth.confirmingTitle';
+        text = 'auth.confirmingDescription';
       } else {
-        title = 'Almost ready!';
-        text = 'Continue to confirm the connection to your key storage.';
+        title = 'auth.almostReadyTitle';
+        text = 'auth.almostReadyDescription';
       }
     }
 
@@ -48,20 +50,20 @@ export class NlLoading {
 
     return (
       <div class="p-4 overflow-y-auto">
-        {title && <h1 class="nl-title font-bold text-center text-4xl">{title}</h1>}
-        {text && <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{text}</p>}
+        {title && <h1 class="nl-title font-bold text-center text-4xl">{translate(this.element, title)}</h1>}
+        {text && <p class="nl-description font-light text-center text-lg pt-2 max-w-96 mx-auto">{translate(this.element, text)}</p>}
         {!state.njumpIframe && !state.authUrl && state.isLoading && (
           <div class="mt-10 mb-10 ml-auto mr-auto w-20">
             <span
               slot="icon-start"
               class="animate-spin-loading ml-auto mr-auto inline-block w-20 h-20 border-[4px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
               role="status"
-              aria-label="loading"
+              aria-label={translate(this.element, 'common.loading')}
             ></span>
           </div>
         )}
         <div class="ps-4 pe-4 overflow-y-auto">
-          <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+          <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
         </div>
         {iframeUrl && (
           <div class="mt-3 ml-auto mr-auto w-72 flex justify-center">
@@ -75,7 +77,7 @@ export class NlLoading {
         )}
         {showButton && (
           <div class="mt-3 ml-auto mr-auto w-72">
-            {state.isLoading && !state.authUrl && <p class="nl-description font-light text-center text-xs mb-2 opacity-60">Press Cancel to abort</p>}
+            {state.isLoading && !state.authUrl && <p class="nl-description font-light text-center text-xs mb-2 opacity-60">{translate(this.element, 'auth.pressCancelToAbort')}</p>}
             <button-base
               onClick={e => {
                 if (state.authUrl && !state.isLoading) {
@@ -84,7 +86,7 @@ export class NlLoading {
                   this.handleStop(e);
                 }
               }}
-              titleBtn={!state.isLoading ? 'Continue' : 'Cancel'}
+              titleBtn={translate(this.element, !state.isLoading ? 'common.continue' : 'common.cancel')}
             />
           </div>
         )}

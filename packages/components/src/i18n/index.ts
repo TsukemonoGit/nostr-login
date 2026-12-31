@@ -1,0 +1,100 @@
+import { IntlMessageFormat } from 'intl-messageformat';
+import en from './messages/en';
+import ja from './messages/ja';
+
+export type MessageKey = keyof typeof en;
+export type LocaleSelection = string;
+export type LocaleMessageOverrides = Partial<Record<string, Partial<Record<MessageKey, string>>>>;
+export type MessageValues = Record<string, string | number | Date | boolean>;
+type MessageParameters = {
+  'auth.confirmationRequired': { domain: string };
+  'auth.goToDomain': { domain: string };
+  'auth.addAnotherProfile': { link: string };
+  'auth.tryExtensions': { alby: string; nos2x: string; nostore: string };
+  'auth.signUpFooter': { link: string };
+  'auth.logInFooter': { link: string };
+  'auth.aboutNostr': { link: string };
+  'auth.aboutFork': { link: string };
+  'auth.version': { version: string | number };
+};
+type MessageArguments<K extends MessageKey> = K extends keyof MessageParameters ? [values: MessageParameters[K]] : [values?: never];
+
+const catalogs: Record<string, Record<MessageKey, string>> = { en, ja };
+const formatterCache = new Map<string, IntlMessageFormat>();
+const rtlLanguages = new Set(['ar', 'fa', 'he', 'ps', 'ur', 'yi']);
+const defaultLocale = 'en';
+
+export function resolveLocale(selection?: LocaleSelection, overrides?: LocaleMessageOverrides): string {
+  const candidates = selection === 'auto' ? (typeof navigator === 'undefined' ? [] : [...(navigator.languages || []), navigator.language]) : [selection || defaultLocale];
+
+  for (const candidate of candidates) {
+    let canonical: string;
+    try {
+      canonical = new Intl.DateTimeFormat(candidate).resolvedOptions().locale;
+    } catch {
+      continue;
+    }
+
+    const exact = canonical.toLowerCase();
+    const language = exact.split('-')[0];
+    if (catalogs[exact] || overrides?.[exact]) return exact;
+    if (catalogs[language] || overrides?.[language]) return language;
+  }
+
+  return defaultLocale;
+}
+
+export function getLocaleDirection(locale: string): 'ltr' | 'rtl' {
+  return rtlLanguages.has(locale.split('-')[0].toLowerCase()) ? 'rtl' : 'ltr';
+}
+
+function findI18nOwner(element: HTMLElement): HTMLElement | undefined {
+  let current: Node = element;
+
+  while (current) {
+    if (current.nodeType === Node.ELEMENT_NODE) {
+      const host = current as HTMLElement;
+      if (host.tagName === 'NL-AUTH' || host.tagName === 'NL-BANNER' || host.tagName === 'NL-BUTTON') return host;
+    }
+
+    const root = current.getRootNode();
+    if (root.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in root) {
+      current = (root as ShadowRoot).host;
+    } else {
+      break;
+    }
+  }
+
+  return undefined;
+}
+
+export function translate<K extends MessageKey>(element: HTMLElement, key: K, ...args: MessageArguments<K>): string;
+export function translate(element: HTMLElement, key: MessageKey, values?: MessageValues): string {
+  const owner = findI18nOwner(element) as (HTMLElement & { locale?: LocaleSelection; messages?: LocaleMessageOverrides }) | undefined;
+  const locale = resolveLocale(owner?.locale, owner?.messages);
+  const language = locale.split('-')[0];
+  const candidates = [...new Set([locale, language, defaultLocale])];
+  let message: string | undefined;
+
+  for (const candidate of candidates) {
+    const override = owner?.messages?.[candidate]?.[key];
+    message = override !== undefined ? override : catalogs[candidate]?.[key];
+    if (message !== undefined) break;
+  }
+
+  const source = message === undefined ? en[key] : message;
+  const cacheKey = `${locale}\u0000${source}`;
+  let formatter = formatterCache.get(cacheKey);
+  if (!formatter) {
+    formatter = new IntlMessageFormat(source, locale);
+    formatterCache.set(cacheKey, formatter);
+  }
+
+  const formatted = formatter.format(values);
+  if (typeof formatted !== 'string') {
+    throw new Error(`i18n message "${key}" must resolve to a string`);
+  }
+  return formatted;
+}
+
+export { en, ja };

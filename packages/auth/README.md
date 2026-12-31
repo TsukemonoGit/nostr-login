@@ -169,8 +169,10 @@ Options can be passed to `init()` or set as `data-*` attributes on the script ta
 | `startScreen`             | `data-start-screen`         | Initial screen (see below)                                                                                                                         |
 | `noBanner`                | `data-no-banner`            | `true` to hide the banner (use event dispatch to launch manually)                                                                                  |
 | `methods`                 | `data-methods`              | Allowed auth methods (comma-separated): `connect`, `extension`, `readOnly`, `local`                                                                |
-| `title`                   | `data-title`                | Welcome screen title                                                                                                                               |
-| `description`             | `data-description`          | Welcome screen description                                                                                                                         |
+| `locale`                  | `data-locale`               | UI locale: `en`, `ja`; use `auto` to choose from browser preferences. Defaults to English                                                         |
+| `messages`                | —                           | Locale-specific partial overrides for built-in UI messages (package API only)                                                                     |
+| `title`                   | `data-title`                | Deprecated. Use `messages` to override the welcome screen title                                                                                  |
+| `description`             | `data-description`          | Deprecated. Use `messages` to override the welcome screen description                                                                            |
 | `otpRequestUrl`           | `data-otp-request-url`      | URL for OTP code request                                                                                                                           |
 | `otpReplyUrl`             | `data-otp-reply-url`        | URL for OTP code reply                                                                                                                             |
 | `signupRelays`            | `data-signup-relays`        | Relays for publishing nip65 on local signup (comma-separated)                                                                                      |
@@ -181,6 +183,24 @@ Options can be passed to `init()` or set as `data-*` attributes on the script ta
 | `dev`                     | `data-dev`                  | Development mode                                                                                                                                   |
 | `onAuth`                  | —                           | Callback `(npub, options) => void` instead of `nlAuth` event                                                                                       |
 | `customNostrConnect`      | `data-custom-nostr-connect` | `true` to fire `nlNeedAuth` event instead of showing modal                                                                                         |
+
+### Localization
+
+Built-in English and Japanese UI text is selected with `locale`. `auto` uses the browser's preferred languages; unsupported locales fall back to English.
+
+```javascript
+initNostrLogin({
+  locale: 'ja',
+  messages: {
+    ja: {
+      'welcome.title': 'Welcome to our service',
+      'welcome.description': 'Continue with your Nostr profile.',
+    },
+  },
+});
+```
+
+`messages` is a partial catalog keyed by locale and message ID. Missing entries use the built-in catalog, then English. Applications can provide a partial catalog for an additional locale through the same API. The legacy `title` and `description` options remain for migration, but new integrations should use `messages`. Script-tag integrations can select a locale with `data-locale="ja"` or `data-locale="auto"`.
 
 ### startScreen values
 

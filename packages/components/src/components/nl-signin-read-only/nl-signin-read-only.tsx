@@ -1,5 +1,6 @@
-import { Component, h, State, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
+import { Component, Element, h, State, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
 import { state } from '@/store';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-signin-read-only',
@@ -7,8 +8,9 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlSigninReadOnly {
-  @Prop() titleLogin = 'Log in to read only';
-  @Prop() description = 'Please enter the user name or npub of any Nostr user.';
+  @Element() element: HTMLElement;
+  @Prop() titleLogin?: string;
+  @Prop() description?: string;
   @State() isGood = false;
 
   @Event() nlLoginReadOnly: EventEmitter<string>;
@@ -28,8 +30,8 @@ export class NlSigninReadOnly {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin}</h1>
-          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description}</p>
+          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin ?? translate(this.element, 'auth.logInReadOnlyTitle')}</h1>
+          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description ?? translate(this.element, 'auth.enterNpub')}</p>
         </div>
 
         <div class="max-w-72 mx-auto">
@@ -38,8 +40,8 @@ export class NlSigninReadOnly {
               onInput={e => this.handleInputChange(e)}
               type="text"
               class="nl-input peer py-3 px-4 ps-11 block w-full border-transparent rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none dark:border-transparent"
-              placeholder="npub or name@domain"
-              aria-label="Public key or Nostr address"
+              placeholder={translate(this.element, 'auth.npubPlaceholder')}
+              aria-label={translate(this.element, 'auth.publicKeyOrAddress')}
               value={state.nlSigninReadOnly.loginName}
             />
             <div class="absolute inset-y-0 start-0 flex items-center pointer-events-none ps-4 peer-disabled:opacity-50 peer-disabled:pointer-events-none">
@@ -62,16 +64,16 @@ export class NlSigninReadOnly {
           </div>
 
           <div class="ps-4 pe-4 overflow-y-auto">
-            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
           </div>
 
-          <button-base titleBtn="Log in" disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
+          <button-base titleBtn={translate(this.element, 'auth.logIn')} disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
             {state.isLoading && (
               <span
                 slot="icon-start"
                 class="animate-spin-loading inline-block w-4 h-4 border-[3px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
                 role="status"
-                aria-label="loading"
+                aria-label={translate(this.element, 'common.loading')}
               ></span>
             )}
           </button-base>

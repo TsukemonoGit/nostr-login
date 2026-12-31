@@ -5,10 +5,10 @@
 
 ## Properties
 
-| Property      | Attribute     | Description | Type     | Default                                      |
-| ------------- | ------------- | ----------- | -------- | -------------------------------------------- |
-| `description` | `description` |             | `string` | `'Enter your private key (nsec) to log in.'` |
-| `titleLogin`  | `title-login` |             | `string` | `'Login with nsec'`                          |
+| Property      | Attribute     | Description | Type     | Default     |
+| ------------- | ------------- | ----------- | -------- | ----------- |
+| `description` | `description` |             | `string` | `undefined` |
+| `titleLogin`  | `title-login` |             | `string` | `undefined` |
 
 
 ## Events

@@ -2,6 +2,6 @@ import { NlTheme } from './index';
 
 export interface IButton {
   theme: NlTheme;
-  titleBtn: string;
+  titleBtn?: string;
   disabled: boolean;
 }

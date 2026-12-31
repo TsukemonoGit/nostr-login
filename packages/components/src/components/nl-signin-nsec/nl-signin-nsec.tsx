@@ -1,5 +1,6 @@
-import { Component, h, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
+import { Component, Element, h, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
 import { state } from '@/store';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-signin-nsec',
@@ -7,8 +8,9 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlSigninNsec {
-  @Prop() titleLogin = 'Login with nsec';
-  @Prop() description = 'Enter your private key (nsec) to log in.';
+  @Element() element: HTMLElement;
+  @Prop() titleLogin?: string;
+  @Prop() description?: string;
 
   @Event() nlLoginNsec: EventEmitter<string>;
 
@@ -25,8 +27,8 @@ export class NlSigninNsec {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin}</h1>
-          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description}</p>
+          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin ?? translate(this.element, 'auth.logInWithNsecTitle')}</h1>
+          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description ?? translate(this.element, 'auth.enterNsec')}</p>
         </div>
 
         <div class="max-w-72 mx-auto">
@@ -41,10 +43,10 @@ export class NlSigninNsec {
               </svg>
               <div>
                 <p class="nl-title text-xs font-semibold" style={{ color: '#ca8a04' }}>
-                  Use at your own risk
+                  {translate(this.element, 'auth.useAtOwnRisk')}
                 </p>
                 <p class="nl-description text-xs mt-1" style={{ color: '#a16207' }}>
-                  Entering your private key directly is not recommended. We suggest migrating to a key store service for better security.
+                  {translate(this.element, 'auth.nsecWarning')}
                 </p>
               </div>
             </div>
@@ -56,7 +58,7 @@ export class NlSigninNsec {
               type="password"
               class="nl-input peer py-3 px-4 ps-11 block w-full border-transparent rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none dark:border-transparent"
               placeholder="nsec1..."
-              aria-label="Secret key (nsec)"
+              aria-label={translate(this.element, 'auth.secretKeyNsec')}
               value={state.nlSigninNsec.nsecValue}
             />
             <div class="absolute inset-y-0 start-0 flex items-center pointer-events-none ps-4 peer-disabled:opacity-50 peer-disabled:pointer-events-none">
@@ -71,16 +73,16 @@ export class NlSigninNsec {
           </div>
 
           <div class="ps-4 pe-4 overflow-y-auto">
-            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
           </div>
 
-          <button-base titleBtn="Log in" disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
+          <button-base titleBtn={translate(this.element, 'auth.logIn')} disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
             {state.isLoading && (
               <span
                 slot="icon-start"
                 class="animate-spin-loading inline-block w-4 h-4 border-[3px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
                 role="status"
-                aria-label="loading"
+                aria-label={translate(this.element, 'common.loading')}
               ></span>
             )}
           </button-base>

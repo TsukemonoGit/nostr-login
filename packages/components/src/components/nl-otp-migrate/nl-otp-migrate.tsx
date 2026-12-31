@@ -1,6 +1,7 @@
-import { Component, h, Fragment, Prop, Event, EventEmitter } from '@stencil/core';
+import { Component, Element, h, Fragment, Prop, Event, EventEmitter } from '@stencil/core';
 import { state } from '@/store';
 import { ConnectionString } from '@/types';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-otp-migrate',
@@ -8,9 +9,10 @@ import { ConnectionString } from '@/types';
   shadow: false,
 })
 export class NlImportFlow {
-  @Prop({ mutable: true }) titleInfo = 'Import keys to storage service';
-  @Prop() titleImport = 'Choose a service';
-  @Prop() textImport = 'You will be prompted to import keys to the chosen service, and this website will connect to your keys.';
+  @Element() element: HTMLElement;
+  @Prop({ mutable: true }) titleInfo?: string;
+  @Prop() titleImport?: string;
+  @Prop() textImport?: string;
   @Prop() services: ConnectionString[] = [];
 
   @Event() nlImportAccount: EventEmitter<ConnectionString>;
@@ -31,27 +33,27 @@ export class NlImportFlow {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-2xl">{this.titleImport}</h1>
-          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.textImport}</p>
+          <h1 class="nl-title font-bold text-center text-2xl">{this.titleImport ?? translate(this.element, 'auth.importOtpTitle')}</h1>
+          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.textImport ?? translate(this.element, 'auth.importOtpDescription')}</p>
         </div>
 
         <div class="max-w-72 mx-auto mb-5">
           <div class="mb-0.5">
             <nl-select onSelectDomain={e => this.handleDomainSelect(e)} selected={0} options={options}></nl-select>
           </div>
-          <p class="nl-title font-light text-sm mb-2">Default provider is a fine choice to start with.</p>
+          <p class="nl-title font-light text-sm mb-2">{translate(this.element, 'auth.defaultProviderHint')}</p>
 
           <div class="ps-4 pe-4 overflow-y-auto">
-            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
           </div>
 
-          <button-base disabled={state.isLoading} onClick={e => this.handleCreateAccount(e)} titleBtn="Start importing">
+          <button-base disabled={state.isLoading} onClick={e => this.handleCreateAccount(e)} titleBtn={translate(this.element, 'auth.startImporting')}>
             {state.isLoading ? (
               <span
                 slot="icon-start"
                 class="animate-spin-loading inline-block w-4 h-4 border-[3px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
                 role="status"
-                aria-label="loading"
+                aria-label={translate(this.element, 'common.loading')}
               ></span>
             ) : (
               <svg slot="icon-start" style={{ display: 'none' }} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">

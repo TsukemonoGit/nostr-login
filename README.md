@@ -112,8 +112,10 @@ useEffect(() => {
 | `noBanner`                | `data-no-banner`            | `true` でバナーを非表示にする（イベントディスパッチで手動起動）                                                                                                 |
 | `bannerPosition`          | `data-banner-position`      | バナーの表示位置: `top`, `center`（デフォルト）, `bottom`                                                                                                       |
 | `methods`                 | `data-methods`              | 許可する認証方法（カンマ区切り）: `connect`, `extension`, `readOnly`, `local`, `nsec`                                                                           |
-| `title`                   | `data-title`                | ウェルカム画面のタイトル                                                                                                                                        |
-| `description`             | `data-description`          | ウェルカム画面の説明文                                                                                                                                          |
+| `locale`                  | `data-locale`               | UI の言語: `en`, `ja`。`auto` でブラウザー設定から選択。省略時は英語                                                                                             |
+| `messages`                | —                           | locale ごとの標準文言の上書き（パッケージ API のみ）                                                                                                             |
+| `title`                   | `data-title`                | 非推奨。ウェルカム画面の上書きには `messages` を使用                                                                                                             |
+| `description`             | `data-description`          | 非推奨。ウェルカム画面の上書きには `messages` を使用                                                                                                             |
 | `otpRequestUrl`           | `data-otp-request-url`      | OTPリクエスト用URL                                                                                                                                              |
 | `otpReplyUrl`             | `data-otp-reply-url`        | OTP応答用URL                                                                                                                                                    |
 | `signupRelays`            | `data-signup-relays`        | ローカルサインアップ時のnip65公開先リレー（カンマ区切り）                                                                                                       |
@@ -124,6 +126,24 @@ useEffect(() => {
 | `dev`                     | `data-dev`                  | 開発モード                                                                                                                                                      |
 | `onAuth`                  | —                           | `nlAuth` イベントの代わりに使うコールバック `(npub, options) => void`                                                                                           |
 | `customNostrConnect`      | `data-custom-nostr-connect` | `true` でモーダルを表示せず `nlNeedAuth` イベントを発火                                                                                                         |
+
+### UI の言語と文言のカスタマイズ
+
+組み込みの英語・日本語 UI は `locale` で選択できます。`auto` はブラウザーの優先言語を使い、未対応の言語は英語にフォールバックします。
+
+```javascript
+initNostrLogin({
+  locale: "ja",
+  messages: {
+    ja: {
+      "welcome.title": "サービス名へようこそ",
+      "welcome.description": "Nostrプロフィールで続行してください。",
+    },
+  },
+});
+```
+
+`messages` は locale ごとの部分辞書です。省略したキーは組み込み辞書から補われます。独自の言語を指定する場合も同じ API を利用でき、未指定の文言は英語にフォールバックします。`title` / `description` は移行用に残していますが、新しいコードでは `messages` を使用してください。スクリプトタグ利用時は `data-locale="ja"` または `data-locale="auto"` で言語を指定できます。
 
 ### startScreen の選択肢
 

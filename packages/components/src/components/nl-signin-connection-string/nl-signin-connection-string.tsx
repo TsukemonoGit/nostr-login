@@ -1,5 +1,7 @@
-import { Component, h, Prop, Fragment, State, Event, EventEmitter, Watch } from '@stencil/core';
+import { Component, Element, h, Prop, Fragment, State, Event, EventEmitter, Watch } from '@stencil/core';
 import QRCode from 'qrcode';
+import { translate } from '@/i18n';
+import { state } from '@/store';
 
 @Component({
   tag: 'nl-signin-connection-string',
@@ -7,8 +9,9 @@ import QRCode from 'qrcode';
   shadow: false,
 })
 export class NlSigninConnectionString {
-  @Prop() titleLogin = 'Connection string';
-  @Prop() description = 'Scan or copy the connection string with key store app';
+  @Element() element: HTMLElement;
+  @Prop() titleLogin?: string;
+  @Prop() description?: string;
   @Prop() connectionString = '';
   @State() isCopy = false;
   @Event() nlNostrConnectDefault: EventEmitter<void>;
@@ -53,8 +56,8 @@ export class NlSigninConnectionString {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin}</h1>
-          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description}</p>
+          <h1 class="nl-title font-bold text-center text-2xl">{this.titleLogin ?? translate(this.element, 'auth.connectionStringTitle')}</h1>
+          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{this.description ?? translate(this.element, 'auth.scanOrCopyConnectionString')}</p>
         </div>
 
         <canvas class="mx-auto mb-2" ref={el => (this.canvasElement = el as HTMLCanvasElement)}></canvas>
@@ -65,8 +68,8 @@ export class NlSigninConnectionString {
               <input
                 type="text"
                 class="nl-input peer py-3 px-4 pe-11 ps-11 block w-full border-transparent rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none dark:border-transparent"
-                placeholder="npub or name@domain"
-                aria-label="Connection string"
+                placeholder={translate(this.element, 'auth.npubPlaceholder')}
+                aria-label={translate(this.element, 'auth.connectionString')}
                 value={this.connectionString}
                 disabled
               />
@@ -88,7 +91,16 @@ export class NlSigninConnectionString {
                   </svg>
                 </div>
               ) : (
-                <div class="absolute inset-y-0 end-0 flex items-center cursor-pointer p-2 rounded-lg" onClick={() => this.copyToClipboard()}>
+                <div
+                  class="absolute inset-y-0 end-0 flex items-center cursor-pointer p-2 rounded-lg"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={translate(this.element, 'auth.copyConnectionString')}
+                  onClick={() => this.copyToClipboard()}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') this.copyToClipboard();
+                  }}
+                >
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="flex-shrink-0 w-4 h-4 text-gray-500">
                     <path
                       stroke-linecap="round"
@@ -105,9 +117,9 @@ export class NlSigninConnectionString {
                 slot="icon-start"
                 class="animate-spin-loading inline-block w-[20px] h-[20px] border-[2px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
                 role="status"
-                aria-label="loading"
+                aria-label={translate(this.element, 'common.loading')}
               ></span>
-              <span class="nl-footer">Waiting for connection</span>
+              <span class="nl-footer">{state.errorKey ? translate(this.element, state.errorKey) : translate(this.element, 'auth.waitingForConnection')}</span>
             </div>
           </div>
         </div>

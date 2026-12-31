@@ -1,6 +1,7 @@
-import { Component, Event, EventEmitter, Fragment, h, Prop, State } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Fragment, h, Prop, State } from '@stencil/core';
 import { AuthMethod, ConnectionString, CURRENT_MODULE } from '@/types';
 import { state } from '@/store';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-connect',
@@ -8,7 +9,8 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlConnect {
-  @Prop() titleWelcome = 'Connect to key store';
+  @Element() element: HTMLElement;
+  @Prop() titleWelcome?: string;
   @Prop() authMethods: AuthMethod[] = [];
   @Prop() hasOTP: boolean = false;
   @Prop() connectionStringServices: ConnectionString[] = [];
@@ -45,13 +47,13 @@ export class NlConnect {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-3xl">{this.titleWelcome}</h1>
+          <h1 class="nl-title font-bold text-center text-3xl">{this.titleWelcome ?? translate(this.element, 'auth.connectTitle')}</h1>
         </div>
 
         <div class="p-4">
           {Boolean(this.connectionStringServices.length) && (
             <div class="max-w-96 mx-auto pt-5">
-              <p class="nl-description font-medium text-sm pb-1.5">Select key store:</p>
+              <p class="nl-description font-medium text-sm pb-1.5">{translate(this.element, 'auth.selectKeyStore')}</p>
               <ul class="p-2 rounded-lg border border-gray-200 flex flex-col w-full gap-0.5">
                 {this.connectionStringServices.map(el => {
                   const isLoading = el.available === 'loading';
@@ -90,8 +92,8 @@ export class NlConnect {
                         <div class="overflow-hidden flex flex-col w-full">
                           <div class="nl-title truncate overflow-hidden">
                             {el.name}
-                            {isLoading && <span class="nl-description text-xs ml-2">checking...</span>}
-                            {isUnavailable && <span class="nl-description text-xs ml-2">offline</span>}
+                            {isLoading && <span class="nl-description text-xs ml-2">{translate(this.element, 'auth.checking')}</span>}
+                            {isUnavailable && <span class="nl-description text-xs ml-2">{translate(this.element, 'auth.offline')}</span>}
                           </div>
                         </div>
                       </a>
@@ -103,7 +105,7 @@ export class NlConnect {
           )}
         </div>
         <div class="ps-4 pe-4 overflow-y-auto">
-          <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+          <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
         </div>
 
         <div class="max-w-72 mx-auto">
@@ -122,7 +124,7 @@ export class NlConnect {
                 onClick={() => this.handleOpenAdvanced()}
                 class="text-blue-500 mt-3 decoration-dashed cursor-pointer inline-flex gap-2 items-center pb-1 border-dashed border-b-[1px] border-blue-500 text-sm font-light"
               >
-                Advanced
+                {translate(this.element, 'auth.advanced')}
                 <svg
                   class={arrowClass}
                   xmlns="http://www.w3.org/2000/svg"
@@ -146,7 +148,7 @@ export class NlConnect {
           >
             {/* {this.hasExtension && !this.allowAuthMethod('extension') && this.renderSignInWithExtension()} */}
             {this.allowAuthMethod('connect') && (
-              <button-base titleBtn="User name" onClick={() => this.handleChangeScreen(CURRENT_MODULE.LOGIN)}>
+              <button-base titleBtn={translate(this.element, 'auth.userName')} onClick={() => this.handleChangeScreen(CURRENT_MODULE.LOGIN)}>
                 <svg
                   style={{ display: 'none' }}
                   slot="icon-start"
@@ -167,7 +169,7 @@ export class NlConnect {
             )}
 
             {this.allowAuthMethod('connect') && (
-              <button-base titleBtn="Connection string" onClick={() => this.handleConnectionString()}>
+              <button-base titleBtn={translate(this.element, 'auth.connectionString')} onClick={() => this.handleConnectionString()}>
                 <svg style={{ display: 'none' }} slot="icon-start" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                   <path
                     stroke-linecap="round"
@@ -184,7 +186,7 @@ export class NlConnect {
             )}
 
             {this.allowAuthMethod('connect') && (
-              <button-base onClick={() => this.handleChangeScreen(CURRENT_MODULE.LOGIN_BUNKER_URL)} titleBtn="Bunker URL">
+              <button-base onClick={() => this.handleChangeScreen(CURRENT_MODULE.LOGIN_BUNKER_URL)} titleBtn={translate(this.element, 'auth.bunkerUrl')}>
                 <svg style={{ display: 'none' }} slot="icon-start" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                   <path
                     stroke-linecap="round"

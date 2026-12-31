@@ -2,12 +2,46 @@ import { NostrLoginOptions, StartScreens, TypeModal } from '../types';
 import { checkNip05, getBunkerUrl, getDarkMode, localStorageRemoveRecent, prepareSignupRelays } from '../utils';
 import { AuthNostrService, NostrExtensionService, NostrParams } from '.';
 import { EventEmitter } from 'tseep';
-import { ConnectionString, Info, RecentType } from '@konemono/nostr-login-components/dist/types/types';
+import { ConnectionString, Info, LocaleMessageOverrides, RecentType } from '@konemono/nostr-login-components/dist/types/types';
 import { nip19 } from 'nostr-tools';
 import { bytesToHex } from '@noble/hashes/utils';
 import { setDarkMode } from '..';
 import { DEFAULT_NIP46_RELAYS, isLegacyDefaultNip46Relays } from '../const';
 import { isCancelledError } from './nip46';
+import { MessageKey } from '@konemono/nostr-login-components/dist/types/types';
+
+const userFacingErrorKeys: Record<string, MessageKey> = {
+  'Please enter some nickname': 'errors.nicknameRequired',
+  'Invalid name': 'errors.invalidUserName',
+  'Select service': 'errors.selectService',
+  'Bad nsec value': 'errors.invalidSecretKey',
+  'Bad bech32 type': 'errors.invalidKeyType',
+  'Please enter your nsec': 'errors.secretKeyRequired',
+  'Invalid nsec format': 'errors.invalidSecretKeyFormat',
+  'Invalid key type, expected nsec': 'errors.invalidKeyType',
+  'Bad connect info': 'errors.invalidConnectionInfo',
+  'Bad npub': 'errors.invalidPublicKey',
+  'No extension': 'errors.extensionUnavailable',
+  'Failed to send DM': 'errors.dmSendFailed',
+  'Invalid code': 'errors.invalidOtp',
+  'Already taken': 'errors.nameTaken',
+  'Name not found': 'errors.nameNotFound',
+  'Failed to get pubkey from signer': 'errors.failedToGetPubkey',
+  'Domain required': 'errors.domainRequired',
+  'Failed to initialize signer: missing pubkey': 'errors.signerInitializationFailed',
+  'Bad bunker url': 'errors.invalidBunkerUrl',
+  'No local secret key available': 'errors.localSecretUnavailable',
+  'No user info in onAuth': 'errors.missingUserInfo',
+  'Bunker relay not provided': 'errors.bunkerRelayMissing',
+  'Invalid user name or bunker url': 'errors.invalidUserOrBunkerUrl',
+  'Signer is not initialized. Please reconnect.': 'errors.signerNotInitialized',
+  'Rejected by user': 'errors.userRejected',
+  'No user': 'errors.noUser',
+  'Popup blocked. Try again, please!': 'errors.popupBlocked',
+  'Signer pubkey not set': 'errors.signerPubkeyMissing',
+  'No signer pubkey': 'errors.signerPubkeyMissing',
+  'Bad nostr connect reply': 'errors.invalidNostrConnectReply',
+};
 
 // Load custom relays from localStorage (synced with component store)
 function loadCustomNip46Relays(): string[] {
@@ -41,6 +75,13 @@ class ModalManager extends EventEmitter {
   private keyExportProfile: Pick<Info, 'pubkey' | 'authMethod' | 'sk'> | null = null;
   private keyExportProfileChanged = false;
   private customNip46Relays: string[] = loadCustomNip46Relays();
+
+  private setModalError(error: unknown) {
+    if (!this.modal) return;
+    const message = error instanceof Error ? error.message : String(error);
+    this.modal.errorKey = userFacingErrorKeys[message] || (message.startsWith('Bad bunker url ') ? 'errors.invalidBunkerUrl' : undefined);
+    this.modal.error = this.modal.errorKey ? '' : message;
+  }
 
   constructor(params: NostrParams, authNostrService: AuthNostrService, extensionManager: NostrExtensionService) {
     super();
@@ -79,6 +120,8 @@ class ModalManager extends EventEmitter {
     this.keyExportProfileChanged = false;
     this.modal.accounts = this.accounts;
     this.modal.recents = this.recents;
+    this.modal.locale = opt.locale || 'en';
+    this.modal.messages = opt.messages;
 
     this.modal.setAttribute('dark-mode', String(getDarkMode(opt)));
 
@@ -210,7 +253,7 @@ class ModalManager extends EventEmitter {
             this.modal.isLoading = false;
             this.modal.authUrl = '';
             this.modal.iframeUrl = '';
-            if (!isCancelledError(e)) this.modal.error = e instanceof Error ? e.message : String(e);
+            if (!isCancelledError(e)) this.setModalError(e);
           }
         }
       };
@@ -240,18 +283,21 @@ class ModalManager extends EventEmitter {
         if (!modal || modal.keyExportStatus === 'copying') return;
         if (this.keyExportProfileChanged || !this.isKeyExportProfileCurrent()) {
           modal.keyExportStatus = 'error';
-          modal.keyExportError = 'The active profile changed. Close this window and open the backup screen again.';
+          modal.keyExportErrorKey = 'errors.activeProfileChanged';
+          modal.keyExportError = '';
           return;
         }
         modal.keyExportStatus = 'copying';
         modal.keyExportError = '';
+        modal.keyExportErrorKey = undefined;
         try {
           const key = this.authNostrService.exportKeys();
           await navigator.clipboard.writeText(key);
           if (this.modal !== modal) return;
           if (this.keyExportProfileChanged || !this.isKeyExportProfileCurrent()) {
             modal.keyExportStatus = 'error';
-            modal.keyExportError = 'The active profile changed. Check which key was copied, then reopen the backup screen.';
+            modal.keyExportErrorKey = 'errors.activeProfileChangedAfterCopy';
+            modal.keyExportError = '';
             return;
           }
           modal.keyExportStatus = 'copied';
@@ -259,10 +305,8 @@ class ModalManager extends EventEmitter {
           console.error('Failed to copy secret key:', err);
           if (this.modal === modal) {
             modal.keyExportStatus = 'error';
-            modal.keyExportError =
-              this.keyExportProfileChanged || !this.isKeyExportProfileCurrent()
-                ? 'The active profile changed. Close this window and open the backup screen again.'
-                : 'Could not copy the secret key. Check that a local profile is active and clipboard access is allowed, then try again.';
+            modal.keyExportErrorKey = this.keyExportProfileChanged || !this.isKeyExportProfileCurrent() ? 'errors.activeProfileChanged' : 'errors.secretKeyCopyFailed';
+            modal.keyExportError = '';
           }
         }
       };
@@ -564,7 +608,8 @@ class ModalManager extends EventEmitter {
 
       this.modal.addEventListener('nlLoginExtension', async () => {
         if (!this.extensionService.hasExtension()) {
-          throw new Error('No extension');
+          this.setModalError(new Error('No extension'));
+          return;
         }
 
         await exec(async () => {
@@ -626,10 +671,12 @@ class ModalManager extends EventEmitter {
       this.modal.addEventListener('nlCheckSignup', async (event: any) => {
         const { available, taken, error } = await checkNip05(event.detail);
         if (this.modal) {
-          this.modal.error = String(error);
-
           if (!error && taken) {
-            this.modal.error = 'Already taken';
+            this.setModalError(new Error('Already taken'));
+          } else if (error) {
+            this.setModalError(error);
+          } else {
+            this.setModalError('');
           }
 
           this.modal.signupNameIsAvailable = available;
@@ -639,9 +686,12 @@ class ModalManager extends EventEmitter {
       this.modal.addEventListener('nlCheckLogin', async (event: any) => {
         const { available, taken, error } = await checkNip05(event.detail);
         if (this.modal) {
-          this.modal.error = String(error);
           if (available) {
-            this.modal.error = 'Name not found';
+            this.setModalError(new Error('Name not found'));
+          } else if (error) {
+            this.setModalError(error);
+          } else {
+            this.setModalError('');
           }
           this.modal.loginIsGood = taken;
         }
@@ -703,6 +753,10 @@ class ModalManager extends EventEmitter {
     const nlElements = document.getElementsByTagName('nl-button');
 
     for (let i = 0; i < nlElements.length; i++) {
+      const button = nlElements[i] as HTMLElement & { locale?: string; messages?: LocaleMessageOverrides };
+      if (button.locale === undefined) button.locale = defaultOpt.locale || 'en';
+      if (button.messages === undefined) button.messages = defaultOpt.messages;
+
       const theme = nlElements[i].getAttribute('nl-theme');
       const startScreen = nlElements[i].getAttribute('start-screen');
 
@@ -759,7 +813,8 @@ class ModalManager extends EventEmitter {
     this.keyExportProfileChanged = true;
     if (this.modal.keyExportStatus && this.modal.keyExportStatus !== 'idle') {
       this.modal.keyExportStatus = 'error';
-      this.modal.keyExportError = 'The active profile changed. Close this window and open the backup screen again.';
+      this.modal.keyExportErrorKey = 'errors.activeProfileChanged';
+      this.modal.keyExportError = '';
     }
   }
 

@@ -1,5 +1,6 @@
-import { Component, h, State, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
+import { Component, Element, h, State, Prop, Fragment, Event, EventEmitter } from '@stencil/core';
 import { state } from '@/store';
+import { translate } from '@/i18n';
 
 @Component({
   tag: 'nl-signin-otp',
@@ -7,10 +8,11 @@ import { state } from '@/store';
   shadow: false,
 })
 export class NlSigninOtp {
-  @Prop() titleLogin = 'Log in with DM';
-  @Prop() description = 'Please enter your user name or npub, and we will send you a direct message with a one-time code.';
-  @Prop() titleLoginOTP = 'Enter the code';
-  @Prop() descriptionOTP = 'Please enter the one-time code we sent to you as a direct message on Nostr.';
+  @Element() element: HTMLElement;
+  @Prop() titleLogin?: string;
+  @Prop() description?: string;
+  @Prop() titleLoginOTP?: string;
+  @Prop() descriptionOTP?: string;
   @State() isGood = false;
 
   @Event() nlLoginOTPUser: EventEmitter<string>;
@@ -36,8 +38,12 @@ export class NlSigninOtp {
     return (
       <Fragment>
         <div class="p-4 overflow-y-auto">
-          <h1 class="nl-title font-bold text-center text-2xl">{state.isOTP ? this.titleLoginOTP : this.titleLogin}</h1>
-          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">{state.isOTP ? this.descriptionOTP : this.description}</p>
+          <h1 class="nl-title font-bold text-center text-2xl">
+            {state.isOTP ? this.titleLoginOTP ?? translate(this.element, 'auth.enterCodeTitle') : this.titleLogin ?? translate(this.element, 'auth.logInWithDmTitle')}
+          </h1>
+          <p class="nl-description font-light text-center text-sm pt-2 max-w-96 mx-auto">
+            {state.isOTP ? this.descriptionOTP ?? translate(this.element, 'auth.enterOtpDescription') : this.description ?? translate(this.element, 'auth.enterUserNameForOtp')}
+          </p>
         </div>
 
         <div class="max-w-72 mx-auto">
@@ -46,8 +52,8 @@ export class NlSigninOtp {
               onInput={e => this.handleInputChange(e)}
               type="text"
               class="nl-input peer py-3 px-4 ps-11 block w-full border-transparent rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none dark:border-transparent"
-              placeholder={state.isOTP ? 'code from direct message' : 'npub or name@domain'}
-              aria-label={state.isOTP ? 'OTP code' : 'Public key or Nostr address'}
+              placeholder={translate(this.element, state.isOTP ? 'auth.otpPlaceholder' : 'auth.npubPlaceholder')}
+              aria-label={translate(this.element, state.isOTP ? 'auth.otpCode' : 'auth.publicKeyOrAddress')}
               value={state.isOTP ? state.nlSigninOTP.code : state.nlSigninOTP.loginName}
             />
             <div class="absolute inset-y-0 start-0 flex items-center pointer-events-none ps-4 peer-disabled:opacity-50 peer-disabled:pointer-events-none">
@@ -70,16 +76,16 @@ export class NlSigninOtp {
           </div>
 
           <div class="ps-4 pe-4 overflow-y-auto">
-            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.error}</p>
+            <p class="nl-error font-light text-center text-sm max-w-96 mx-auto">{state.errorKey ? translate(this.element, state.errorKey) : state.error}</p>
           </div>
 
-          <button-base titleBtn="Log in" disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
+          <button-base titleBtn={translate(this.element, 'auth.logIn')} disabled={state.isLoading} onClick={e => this.handleLogin(e)}>
             {state.isLoading && (
               <span
                 slot="icon-start"
                 class="animate-spin-loading inline-block w-4 h-4 border-[3px] border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full"
                 role="status"
-                aria-label="loading"
+                aria-label={translate(this.element, 'common.loading')}
               ></span>
             )}
           </button-base>

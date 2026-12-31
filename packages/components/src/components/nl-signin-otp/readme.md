@@ -5,12 +5,12 @@
 
 ## Properties
 
-| Property         | Attribute           | Description | Type     | Default                                                                                              |
-| ---------------- | ------------------- | ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `description`    | `description`       |             | `string` | `'Please enter your user name or npub, and we will send you a direct message with a one-time code.'` |
-| `descriptionOTP` | `description-o-t-p` |             | `string` | `'Please enter the one-time code we sent to you as a direct message on Nostr.'`                      |
-| `titleLogin`     | `title-login`       |             | `string` | `'Log in with DM'`                                                                                   |
-| `titleLoginOTP`  | `title-login-o-t-p` |             | `string` | `'Enter the code'`                                                                                   |
+| Property         | Attribute           | Description | Type     | Default     |
+| ---------------- | ------------------- | ----------- | -------- | ----------- |
+| `description`    | `description`       |             | `string` | `undefined` |
+| `descriptionOTP` | `description-o-t-p` |             | `string` | `undefined` |
+| `titleLogin`     | `title-login`       |             | `string` | `undefined` |
+| `titleLoginOTP`  | `title-login-o-t-p` |             | `string` | `undefined` |
 
 
 ## Events
