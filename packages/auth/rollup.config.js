@@ -3,6 +3,12 @@ import resolve from '@rollup/plugin-node-resolve';
 import typescript from 'rollup-plugin-typescript2';
 import terser from '@rollup/plugin-terser';
 
+// The plugin's default extglob no longer matches with recent picomatch versions.
+const typescriptOptions = {
+  tsconfig: 'tsconfig.json',
+  include: ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts'],
+};
+
 export default [
   {
     input: 'src/index.ts',
@@ -15,9 +21,7 @@ export default [
       },
     ],
     plugins: [
-      typescript({
-        tsconfig: 'tsconfig.json',
-      }),
+      typescript(typescriptOptions),
       resolve({
         browser: true,
       }),
@@ -39,9 +43,7 @@ export default [
       },
     ],
     plugins: [
-      typescript({
-        tsconfig: 'tsconfig.json',
-      }),
+      typescript(typescriptOptions),
       resolve({
         browser: true,
       }),
