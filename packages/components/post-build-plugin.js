@@ -2,47 +2,38 @@ const fs = require('fs');
 const path = require('path');
 
 const folderPath = './dist/components';
-const cssFilePath = './dist/components/css.js';
-let countFileRead = 0;
+const cssFilePath = path.join(folderPath, 'css.js');
+const cssDeclaration = /const\s+(\w+Css)\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)\s*;/g;
+const styles = new Map();
+const files = fs
+  .readdirSync(folderPath)
+  .filter(file => file.endsWith('.js') && file !== 'css.js')
+  .sort();
 
-// Function to get all JavaScript files in the directory
-function getFilesInDirectory(dir) {
-  const files = fs.readdirSync(dir);
-  return files.filter(file => file.endsWith('.js')); // Filter out only .js files
-}
-
-// Function to process a single file
-function processFile(filePath, cssContent) {
-  const fileContent = fs.readFileSync(filePath, 'utf8');
-  
-  // Replace the CSS variable declarations and import them from css.js
-  const updatedContent = fileContent.replace(/const\s+(\w+Css)\s*=\s*(`[^`]*`|".*?"|'.*?')(?:\s*;|(\s*\/\/.*?))?(?=\s*const|$)/g, (match, varName, varValue) => {
-    // Save CSS variables and their values in cssContent
-    if (countFileRead === 0) {
-        cssContent.push(`export const baseCss = ${varValue};`);
-        countFileRead = countFileRead + 1;
+for (const file of files) {
+  const filePath = path.join(folderPath, file);
+  const content = fs.readFileSync(filePath, 'utf8');
+  const imports = new Set();
+  const updatedContent = content.replace(cssDeclaration, (_match, variable, css) => {
+    if (!styles.has(css)) {
+      styles.set(css, `sharedCss${styles.size}`);
     }
-    // Return the string with the import from css.js
-    return `import { baseCss } from './css.js';\nconst ${varName} = baseCss;\n`;
+
+    const name = styles.get(css);
+    imports.add('sharedCss0');
+    imports.add(name);
+    // Keep the shared utilities used by non-shadow child components.
+    return `const ${variable} = ${name === 'sharedCss0' ? name : `sharedCss0 + '\\n' + ${name}`};`;
   });
 
-  // Write the modified content back to the file
-  fs.writeFileSync(filePath, updatedContent, 'utf8');
+  if (imports.size > 0) {
+    fs.writeFileSync(filePath, `import { ${[...imports].join(', ')} } from './css.js';\n${updatedContent}`, 'utf8');
+  }
 }
 
-// Main function to process all files
-function main() {
-  const cssContent = [];
-  const files = getFilesInDirectory(folderPath);
-
-  files.forEach(file => {
-    const filePath = path.join(folderPath, file);
-    processFile(filePath, cssContent);
-  });
-
-  // Write collected CSS variables to css.js
-  fs.writeFileSync(cssFilePath, cssContent.join('\n'), 'utf8');
-  console.log('Done! All CSS variables have been moved to css.js.');
+if (styles.size === 0) {
+  throw new Error('No component CSS declarations found; run the Stencil build before post-processing.');
 }
 
-main();
+fs.writeFileSync(cssFilePath, [...styles.entries()].map(([css, name]) => `export const ${name} = ${css};`).join('\n') + '\n', 'utf8');
+console.log(`Shared ${styles.size} distinct component styles without discarding component-specific CSS.`);

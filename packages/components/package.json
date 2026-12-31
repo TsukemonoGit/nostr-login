@@ -21,6 +21,8 @@
     "dev": "stencil build --dev --watch --serve",
     "test": "stencil test --spec --e2e",
     "test:backup": "node tests/key-backup.cjs",
+    "test:banner-distribution": "node tests/banner-distribution.cjs",
+    "test:post-build": "node tests/post-build-plugin.cjs",
     "test.watch": "stencil test --spec --e2e --watchAll",
     "generate": "stencil generate",
     "format": "npx prettier --write src"

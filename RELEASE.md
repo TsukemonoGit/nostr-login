@@ -15,6 +15,8 @@ npm version patch -w "@konemono/nostr-login" --no-git-tag-version
 # auth は components をバンドルするため、先に components をビルドする
 npm run build --workspace="@konemono/nostr-login-components"
 npm run build --workspace="@konemono/nostr-login"
+npm run test:post-build --workspace="@konemono/nostr-login-components"
+npm run test:banner-distribution --workspace="@konemono/nostr-login-components"
 npm run test:backup --workspace="@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
 ```
@@ -28,6 +30,8 @@ npm version patch -w "@konemono/nostr-login" --no-git-tag-version
 # auth は components をバンドルするため、先に components をビルドする
 npm run build --workspace="@konemono/nostr-login-components"
 npm run build --workspace="@konemono/nostr-login"
+npm run test:post-build --workspace="@konemono/nostr-login-components"
+npm run test:banner-distribution --workspace="@konemono/nostr-login-components"
 npm run test:backup --workspace="@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
 ```
@@ -74,6 +78,8 @@ npm install
 
 npm run build --workspace="@konemono/nostr-login-components"
 npm run build --workspace="@konemono/nostr-login"
+npm run test:post-build --workspace="@konemono/nostr-login-components"
+npm run test:banner-distribution --workspace="@konemono/nostr-login-components"
 npm run test:backup --workspace="@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
@@ -96,6 +102,8 @@ npm install
 
 npm run build --workspace="@konemono/nostr-login-components"
 npm run build --workspace="@konemono/nostr-login"
+npm run test:post-build --workspace="@konemono/nostr-login-components"
+npm run test:banner-distribution --workspace="@konemono/nostr-login-components"
 npm run test:backup --workspace="@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
