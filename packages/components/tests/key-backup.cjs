@@ -195,8 +195,8 @@ async function main() {
       document.querySelector('nl-banner').shadowRoot.querySelector('div.block > div').click();
     });
     await clickBanner('Log out');
-    await waitForButton('Logout and delete keys');
-    await clickModal('Backup keys');
+    await waitForButton('Log out and delete keys');
+    await clickModal('Back up keys');
     await waitForButton('Export keys');
     await clickModal('Export keys');
     await waitForButton('Copy secret key');
@@ -216,7 +216,7 @@ async function main() {
       window.finishCopy();
     });
     await page.waitForFunction(() => document.querySelector('nl-auth')?.keyExportStatus === 'error');
-    assert.match(await page.$eval('nl-auth', el => el.keyExportError), /profile changed/i);
+    await page.waitForFunction(() => document.querySelector('nl-auth')?.keyExportErrorKey === 'errors.activeProfileChangedAfterCopy');
     console.log('PASS: failed migration, copy results, key changes, logout confirmation, account-switch race');
   } finally {
     await browser.close();

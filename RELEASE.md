@@ -1,6 +1,6 @@
 # 公開手順
 
-リポジトリのルートで PowerShell から実行する。エラーが出たら次へ進まずに解決する。
+リポジトリのルートで PowerShell または Git Bash から実行する。エラーが出たら次へ進まずに解決する。
 
 事前に機能修正やドキュメントの変更をコミットし、`git status --short` で作業状態を確認する。公開済みのバージョン番号は再利用できない。
 
@@ -19,11 +19,38 @@ npm run test:backup --workspace="@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
 ```
 
+Git Bash の場合:
+
+```bash
+npm install
+npm version patch -w "@konemono/nostr-login" --no-git-tag-version
+
+# auth は components をバンドルするため、先に components をビルドする
+npm run build --workspace="@konemono/nostr-login-components"
+npm run build --workspace="@konemono/nostr-login"
+npm run test:backup --workspace="@konemono/nostr-login-components"
+npm publish --dry-run -w "@konemono/nostr-login"
+```
+
 変更内容を確認してからバージョン更新をコミットする。
 
 ```powershell
 git status --short
 git add packages\auth\package.json package-lock.json
+git diff --cached
+git commit -m "chore: bump auth version"
+git push
+
+# 必要なら npm login でログインする
+npm whoami
+npm publish -w "@konemono/nostr-login"
+```
+
+Git Bash の場合:
+
+```bash
+git status --short
+git add packages/auth/package.json package-lock.json
 git diff --cached
 git commit -m "chore: bump auth version"
 git push
@@ -52,11 +79,48 @@ npm publish --dry-run -w "@konemono/nostr-login-components"
 npm publish --dry-run -w "@konemono/nostr-login"
 ```
 
+Git Bash の場合:
+
+```bash
+npm version minor -w "@konemono/nostr-login-components" --no-git-tag-version
+npm version minor -w "@konemono/nostr-login" --no-git-tag-version
+
+components_version=$(grep -m1 '"version"' packages/components/package.json | cut -d '"' -f4)
+if [ -z "$components_version" ]; then
+  echo "Failed to read components version" >&2
+  exit 1
+fi
+printf 'Using components version %s\n' "$components_version"
+npm pkg set "devDependencies.@konemono/nostr-login-components=^${components_version}" -w "@konemono/nostr-login"
+npm install
+
+npm run build --workspace="@konemono/nostr-login-components"
+npm run build --workspace="@konemono/nostr-login"
+npm run test:backup --workspace="@konemono/nostr-login-components"
+npm publish --dry-run -w "@konemono/nostr-login-components"
+npm publish --dry-run -w "@konemono/nostr-login"
+```
+
 変更内容を確認してからバージョン更新をコミットする。公開は必ず **components → auth** の順に行う。
 
 ```powershell
 git status --short
 git add packages\auth\package.json packages\components\package.json package-lock.json
+git diff --cached
+git commit -m "chore: bump package versions"
+git push
+
+# 必要なら npm login でログインする
+npm whoami
+npm publish -w "@konemono/nostr-login-components"
+npm publish -w "@konemono/nostr-login"
+```
+
+Git Bash の場合:
+
+```bash
+git status --short
+git add packages/auth/package.json packages/components/package.json package-lock.json
 git diff --cached
 git commit -m "chore: bump package versions"
 git push
