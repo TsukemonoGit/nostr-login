@@ -5,10 +5,10 @@
 
 ## Properties
 
-| Property      | Attribute     | Description | Type     | Default                                                                                                                         |
-| ------------- | ------------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `description` | `description` |             | `string` | `'Your profile keys are stored in this browser tab and will be deleted if you log out, and your profile will be inaccessible.'` |
-| `titleModal`  | `title-modal` |             | `string` | `'Delete keys?'`                                                                                                                |
+| Property      | Attribute     | Description | Type     | Default                                                                                                                                                      |
+| ------------- | ------------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `description` | `description` |             | `string` | `'Your profile key will be removed from this browser when you log out. Make sure you have saved it somewhere safe, or you may lose access to your profile.'` |
+| `titleModal`  | `title-modal` |             | `string` | `'Delete keys?'`                                                                                                                                             |
 
 
 ## Events

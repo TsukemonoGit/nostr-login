@@ -31,6 +31,8 @@ export namespace Components {
         "isLoading": boolean;
         "isLoadingExtension": boolean;
         "isOTP": boolean;
+        "keyExportError": string;
+        "keyExportStatus": 'idle' | 'copying' | 'copied' | 'error';
         "localSignup": boolean;
         "njumpIframe": string;
         "recents": RecentType[];
@@ -82,6 +84,8 @@ export namespace Components {
         "titleModal": string;
     }
     interface NlImportFlow {
+        "keyExportError": string;
+        "keyExportStatus": 'idle' | 'copying' | 'copied' | 'error';
         "services": ConnectionString[];
         "titleImport": string;
         "titleInfo": string;
@@ -743,6 +747,8 @@ declare namespace LocalJSX {
         "isLoading"?: boolean;
         "isLoadingExtension"?: boolean;
         "isOTP"?: boolean;
+        "keyExportError"?: string;
+        "keyExportStatus"?: 'idle' | 'copying' | 'copied' | 'error';
         "localSignup"?: boolean;
         "njumpIframe"?: string;
         "onNlChangeDarkMode"?: (event: NlAuthCustomEvent<boolean>) => void;
@@ -812,6 +818,8 @@ declare namespace LocalJSX {
         "titleModal"?: string;
     }
     interface NlImportFlow {
+        "keyExportError"?: string;
+        "keyExportStatus"?: 'idle' | 'copying' | 'copied' | 'error';
         "onNlExportKeys"?: (event: NlImportFlowCustomEvent<void>) => void;
         "onNlImportAccount"?: (event: NlImportFlowCustomEvent<ConnectionString>) => void;
         "services"?: ConnectionString[];

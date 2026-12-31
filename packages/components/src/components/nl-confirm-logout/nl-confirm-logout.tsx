@@ -9,7 +9,7 @@ import { state } from '@/store';
 })
 export class NlConfirmLogout {
   @Prop() titleModal = 'Delete keys?';
-  @Prop() description = 'Your profile keys are stored in this browser tab and will be deleted if you log out, and your profile will be inaccessible.';
+  @Prop() description = 'Your profile key will be removed from this browser when you log out. Make sure you have saved it somewhere safe, or you may lose access to your profile.';
   @Event() nlLogoutBanner: EventEmitter<string>;
   @Event() nlBackUpModal: EventEmitter<string>;
   @Event() nlCloseModal: EventEmitter;
@@ -24,7 +24,7 @@ export class NlConfirmLogout {
   }
 
   handleBackUp() {
-    state.path = [CURRENT_MODULE.IMPORT_FLOW];
+    state.path = [...state.path, CURRENT_MODULE.IMPORT_FLOW];
   }
 
   render() {

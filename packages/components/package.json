@@ -1,6 +1,6 @@
 {
   "name": "@konemono/nostr-login-components",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "main": "dist/index.cjs.js",
   "module": "dist/index.js",
   "es2015": "dist/esm/index.js",
@@ -20,6 +20,7 @@
     "build": "stencil build --docs --prod && node post-build-plugin.js",
     "dev": "stencil build --dev --watch --serve",
     "test": "stencil test --spec --e2e",
+    "test:backup": "node tests/key-backup.cjs",
     "test.watch": "stencil test --spec --e2e --watchAll",
     "generate": "stencil generate",
     "format": "npx prettier --write src"

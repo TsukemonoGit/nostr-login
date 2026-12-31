@@ -92,6 +92,7 @@ export class NostrLoginInitializer {
 
     this.authNostrService.on('onUserInfo', info => {
       this.bannerManager.onUserInfo(info);
+      this.modalManager.onUserInfo();
     });
 
     this.modalManager.on('onAuthUrlClick', url => {

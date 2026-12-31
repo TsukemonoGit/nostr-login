@@ -232,6 +232,14 @@ If you supply both `otpRequestUrl` and `otpReplyUrl`, a "Login with DM" button w
 
 The payload is delivered as `otpData` in `nlAuth` event, saved in localStorage, and re-delivered on page reload.
 
+## Backing up a local profile
+
+For a `Temporary` profile, open the account banner and select **Back up keys** to import the key into a key store or copy its `nsec` to a password manager. Anyone with the secret key can control the profile; never share it. A clipboard copy is not itself a backup.
+
+Local keys are stored in the browser's localStorage and can be lost when logging out or clearing browser data. Logging out through the banner always asks for confirmation. Programmatic logout does not show that confirmation.
+
+When the banner is disabled, an app can open the same screen for an active local profile with `launch({ startScreen: 'import' })` or `document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'import' }))`. Clipboard access requires a secure context and browser permission.
+
 ## Examples
 
 - [Basic HTML Example](../../examples/usage.html)
