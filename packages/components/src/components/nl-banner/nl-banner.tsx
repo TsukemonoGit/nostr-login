@@ -77,16 +77,6 @@ export class NlBanner {
   }
 
   handleLogout() {
-    const isBackupKey = localStorage.getItem('backupKey');
-
-    if (isBackupKey) {
-      this.nlLogoutBanner.emit(METHOD_MODULE.LOGOUT);
-      this.handleClose();
-      localStorage.removeItem('backupKey');
-
-      return;
-    }
-
     if (this.userInfo.authMethod === 'local') {
       this.nlConfirmLogout.emit();
     } else {
@@ -287,7 +277,10 @@ export class NlBanner {
                     </button-base>
                   </div>
                 ) : (
-                  <button-base onClick={() => this.handleLogout()} titleBtn="Log out" />
+                  <div class="flex flex-col gap-2">
+                    {this.userInfo.authMethod === 'local' && <button-base onClick={() => this.handleImport()} titleBtn="Back up keys" />}
+                    <button-base onClick={() => this.handleLogout()} titleBtn="Log out" />
+                  </div>
                 )}
               </div>
             </div>

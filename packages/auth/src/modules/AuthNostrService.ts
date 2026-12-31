@@ -657,9 +657,9 @@ class AuthNostrService extends EventEmitter implements Signer {
   }
 
   public exportKeys() {
-    if (!this.params.userInfo) return '';
-    if (this.params.userInfo.authMethod !== 'local') return '';
-    return nip19.nsecEncode(hexToBytes(this.params.userInfo.sk!));
+    const info = this.params.userInfo;
+    if (!info || info.authMethod !== 'local' || !info.sk) throw new Error('No local secret key available');
+    return nip19.nsecEncode(hexToBytes(info.sk));
   }
 
   /** 開始時の世代と現在の世代が違う＝その間に別のログイン/ログアウト/削除/キャンセルが起きた */

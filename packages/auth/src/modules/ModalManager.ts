@@ -1,5 +1,5 @@
 import { NostrLoginOptions, StartScreens, TypeModal } from '../types';
-import { checkNip05, getBunkerUrl, getDarkMode, localStorageRemoveRecent, localStorageSetItem, prepareSignupRelays } from '../utils';
+import { checkNip05, getBunkerUrl, getDarkMode, localStorageRemoveRecent, prepareSignupRelays } from '../utils';
 import { AuthNostrService, NostrExtensionService, NostrParams } from '.';
 import { EventEmitter } from 'tseep';
 import { ConnectionString, Info, RecentType } from '@konemono/nostr-login-components/dist/types/types';
@@ -38,6 +38,7 @@ class ModalManager extends EventEmitter {
   private accounts: Info[] = [];
   private recents: RecentType[] = [];
   private opt?: NostrLoginOptions;
+  private keyExportGeneration?: number;
   private customNip46Relays: string[] = loadCustomNip46Relays();
 
   constructor(params: NostrParams, authNostrService: AuthNostrService, extensionManager: NostrExtensionService) {
@@ -72,6 +73,7 @@ class ModalManager extends EventEmitter {
 
     const dialog = document.createElement('dialog');
     this.modal = document.createElement('nl-auth');
+    this.keyExportGeneration = this.authNostrService.getAuthGeneration();
     this.modal.accounts = this.accounts;
     this.modal.recents = this.recents;
 
@@ -229,11 +231,35 @@ class ModalManager extends EventEmitter {
       };
 
       const exportKeys = async () => {
+        const modal = this.modal;
+        if (!modal || modal.keyExportStatus === 'copying') return;
+        const generation = this.authNostrService.getAuthGeneration();
+        if (generation !== this.keyExportGeneration) {
+          modal.keyExportStatus = 'error';
+          modal.keyExportError = 'The active profile changed. Close this window and open the backup screen again.';
+          return;
+        }
+        modal.keyExportStatus = 'copying';
+        modal.keyExportError = '';
         try {
-          await navigator.clipboard.writeText(this.authNostrService.exportKeys());
-          localStorageSetItem('backupKey', 'true');
+          const key = this.authNostrService.exportKeys();
+          await navigator.clipboard.writeText(key);
+          if (this.modal !== modal) return;
+          if (this.authNostrService.getAuthGeneration() !== generation) {
+            modal.keyExportStatus = 'error';
+            modal.keyExportError = 'The active profile changed. Check which key was copied, then reopen the backup screen.';
+            return;
+          }
+          modal.keyExportStatus = 'copied';
         } catch (err) {
-          console.error('Failed to copy to clipboard: ', err);
+          console.error('Failed to copy secret key:', err);
+          if (this.modal === modal) {
+            modal.keyExportStatus = 'error';
+            modal.keyExportError =
+              this.authNostrService.getAuthGeneration() !== generation
+                ? 'The active profile changed. Close this window and open the backup screen again.'
+                : 'Could not copy the secret key. Check that a local profile is active and clipboard access is allowed, then try again.';
+          }
         }
       };
 
@@ -714,6 +740,13 @@ class ModalManager extends EventEmitter {
   public onCallEnd() {
     if (this.modal && this.modal.authUrl && this.params.userInfo?.iframeUrl) {
       this.emit('onIframeAuthUrlCallEnd');
+    }
+  }
+
+  public onUserInfo() {
+    if (this.modal && this.authNostrService.getAuthGeneration() !== this.keyExportGeneration && this.modal.keyExportStatus && this.modal.keyExportStatus !== 'idle') {
+      this.modal.keyExportStatus = 'error';
+      this.modal.keyExportError = 'The active profile changed. Close this window and open the backup screen again.';
     }
   }
 

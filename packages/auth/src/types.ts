@@ -121,6 +121,8 @@ export interface IModal {
   welcomeDescription?: string;
   connectionString?: string;
   connectionStringServices?: ConnectionString[];
+  keyExportStatus?: 'idle' | 'copying' | 'copied' | 'error';
+  keyExportError?: string;
 }
 
 export type TypeModal = IModal & HTMLElement;

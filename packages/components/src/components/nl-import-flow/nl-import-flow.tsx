@@ -11,11 +11,11 @@ export class NlImportFlow {
   @Prop({ mutable: true }) titleInfo = 'Back up your keys';
   @Prop() titleImport = 'Choose a service';
   @Prop() services: ConnectionString[] = [];
+  @Prop() keyExportStatus: 'idle' | 'copying' | 'copied' | 'error' = 'idle';
+  @Prop() keyExportError = '';
 
   @State() isContinued = false;
   @State() isKeyBackup = false;
-
-  @State() isCopy = false;
 
   @Event() nlImportAccount: EventEmitter<ConnectionString>;
   @Event() nlExportKeys: EventEmitter<void>;
@@ -38,13 +38,8 @@ export class NlImportFlow {
     this.isKeyBackup = true;
   }
 
-  async copyToClipboard() {
+  copyToClipboard() {
     this.nlExportKeys.emit();
-    this.isCopy = true;
-
-    setTimeout(() => {
-      this.isCopy = false;
-    }, 1500);
   }
 
   render() {
@@ -56,16 +51,13 @@ export class NlImportFlow {
             Nostr profiles are controlled by cryptographic keys.
             <br />
             <br />
-            Your keys are currently only stored in this browser tab, and may be lost if you close it.
+            Your key is stored in this browser. Logging out or clearing browser data can remove it.
             <br />
             <br />
             You should backup your keys.
             <br />
             <br />
-            We recommend to import your keys into a key store service, to protect them and to use with other apps.
-            {/* <br />
-            <br />
-            You can also export your keys and save them in your password manager. */}
+            Import your key into a key store service or save it in a password manager to use your profile with other apps.
           </p>
           <div class="ml-auto mr-auto mb-2 w-72">
             <button-base onClick={() => this.handleContinue()} titleBtn="Import to key store" />
@@ -82,18 +74,33 @@ export class NlImportFlow {
         <div class="p-4 overflow-y-auto">
           <h1 class="nl-title font-bold text-center text-2xl">Key export</h1>
           <p class="nl-description font-light text-sm pt-2 pb-2 max-w-96 mx-auto">
-            Copy your keys and store them in a safe place, like a password manager.
+            Copy your secret key (nsec) and save it in a safe place, like a password manager.
             <br />
             <br />
-            You can sign into other Nostr apps by pasting your keys into them.
+            You can use it with a trusted Nostr signer or app to access your profile.
             <br />
             <br />
-            Your keys must be kept secret, never share them with anyone.
+            Anyone with your secret key can control your profile. Never share it with anyone.
           </p>
           <div class="max-w-72 mx-auto">
             <div class="ml-auto mr-auto mb-2 w-72">
-              <button-base onClick={() => this.copyToClipboard()} titleBtn={this.isCopy ? 'Copied!' : 'Copy to clipboard'} />
+              <button-base
+                onClick={() => this.copyToClipboard()}
+                disabled={this.keyExportStatus === 'copying'}
+                titleBtn={this.keyExportStatus === 'copied' ? 'Copied!' : this.keyExportStatus === 'copying' ? 'Copying...' : 'Copy secret key'}
+              />
             </div>
+            {this.keyExportStatus === 'copied' && (
+              <p class="nl-description text-sm mb-2" role="status">
+                Copied. Save it somewhere safe before logging out.
+              </p>
+            )}
+            {this.keyExportStatus === 'error' && (
+              <p class="nl-error text-sm mb-2" role="alert">
+                {this.keyExportError}
+              </p>
+            )}
+            <button-base onClick={() => (this.isKeyBackup = false)} titleBtn="Back" />
           </div>
         </div>
       );
@@ -138,6 +145,9 @@ export class NlImportFlow {
               </svg>
             )}
           </button-base>
+          <div class="mt-2">
+            <button-base onClick={() => (this.isContinued = false)} titleBtn="Back" />
+          </div>
         </div>
       </Fragment>
     );

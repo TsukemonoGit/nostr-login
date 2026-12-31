@@ -30,6 +30,8 @@ export class NlAuth {
   @Prop() welcomeDescription: string = '';
   @Prop() connectionString: string = '';
   @Prop() connectionStringServices: ConnectionString[] = [];
+  @Prop() keyExportStatus: 'idle' | 'copying' | 'copied' | 'error' = 'idle';
+  @Prop() keyExportError: string = '';
 
   @Event() nlCloseModal: EventEmitter;
   @Event() nlChangeDarkMode: EventEmitter<boolean>;
@@ -145,7 +147,7 @@ export class NlAuth {
         case CURRENT_MODULE.CONFIRM_LOGOUT:
           return <nl-confirm-logout />;
         case CURRENT_MODULE.IMPORT_FLOW:
-          return <nl-import-flow services={this.connectionStringServices} />;
+          return <nl-import-flow services={this.connectionStringServices} keyExportStatus={this.keyExportStatus} keyExportError={this.keyExportError} />;
         case CURRENT_MODULE.IMPORT_OTP:
           return <nl-otp-migrate services={this.connectionStringServices} />;
         case CURRENT_MODULE.INFO:

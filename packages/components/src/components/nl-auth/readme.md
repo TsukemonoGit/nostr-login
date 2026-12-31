@@ -21,6 +21,8 @@
 | `isLoading`                | `is-loading`           |             | `boolean`                                                  | `false`                  |
 | `isLoadingExtension`       | `is-loading-extension` |             | `boolean`                                                  | `false`                  |
 | `isOTP`                    | `is-o-t-p`             |             | `boolean`                                                  | `false`                  |
+| `keyExportError`           | `key-export-error`     |             | `string`                                                   | `''`                     |
+| `keyExportStatus`          | `key-export-status`    |             | `"copied" \| "copying" \| "error" \| "idle"`               | `'idle'`                 |
 | `localSignup`              | `local-signup`         |             | `boolean`                                                  | `false`                  |
 | `njumpIframe`              | `njump-iframe`         |             | `string`                                                   | `''`                     |
 | `recents`                  | --                     |             | `RecentType[]`                                             | `[]`                     |
