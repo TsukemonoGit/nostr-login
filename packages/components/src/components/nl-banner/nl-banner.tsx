@@ -119,7 +119,7 @@ export class NlBanner {
 
     const content = (
       <Fragment>
-        <div class="block w-[48px] h-[46px] relative z-10">
+        <div class="block w-full h-[46px] relative z-10 overflow-hidden">
           <div onClick={() => this.handleOpen()} class={`flex w-52 h-[46px] items-center pl-[11px]`}>
             <span
               class={`${this.isLoading ? 'w-5 h-5 border-[2px] mr-3.5 ml-[2px] opacity-1' : 'w-0 h-0 border-[0px] mr-0 opacity-0 ml-0'} animate-spin transition-all duration-300 ease-in-out inline-block border-current border-t-transparent text-slate-900 dark:text-gray-300 rounded-full`}
@@ -171,7 +171,7 @@ export class NlBanner {
         <button
           onClick={() => this.handleClose()}
           type="button"
-          class={`${this.isOpen ? 'z-20' : 'z-0'} nl-action-button absolute right-2 top-2 z-0 show-slow grid place-items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent`}
+          class="nl-banner-close nl-action-button absolute right-2 top-2 z-20 grid place-items-center w-7 h-7 text-sm font-semibold rounded-full border border-transparent"
         >
           <span class="sr-only">{translate(this.element, 'common.close')}</span>
           <svg
@@ -191,55 +191,57 @@ export class NlBanner {
           </svg>
         </button>
 
-        <div class="p-3 show-slow">
-          {this.isOpenConfirm ? (
-            <div>
-              <div class="w-8 h-8 p-1/2 rounded-full border border-gray-200 bg-white mb-2 mt-2 show-slow m-auto">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#5a68ff" class="w-full">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"
-                  />
-                </svg>
-              </div>
-              <p class="mb-2 text-center max-w-40 min-w-40 mx-auto">
-                {translate(this.element, this.mode === 'timeout' ? 'auth.noResponseFromSigner' : 'auth.confirmationRequired', { domain: this.domain })}
-              </p>
-
-              {this.mode === 'timeout' ? (
+        <div class="nl-banner-menu">
+          <div>
+            <div class="p-3">
+              {this.isOpenConfirm ? (
                 <div>
-                  <a
-                    onClick={() => this.handleClose()}
-                    href={`https://${this.domain}`}
-                    target="_blank"
-                    class="nl-button text-nowrap py-2.5 px-3 w-full inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg disabled:opacity-50 disabled:pointer-events-none dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600 mb-2"
-                  >
-                    {translate(this.element, 'auth.goToDomain', { domain: this.domain })}
-                  </a>
-                  <button-base
-                    onClick={() => {
-                      this.nlCancelTimeout.emit();
-                      this.handleClose();
-                    }}
-                    titleBtn={translate(this.element, 'common.cancel')}
-                  />
-                </div>
-              ) : this.mode === 'rebind' ? (
-                <iframe src={this.url} width={'180'} height={'80'} frameBorder={'0'}></iframe>
-              ) : (
-                <button-base onClick={() => this.handleConfirm()} titleBtn={translate(this.element, 'common.confirm')} />
-              )}
-            </div>
-          ) : (
-            <div>
-              <div>
-                {this.titleBanner && <p class="mb-2 text-center show-slow max-w-40 min-w-40 mx-auto">{this.titleBanner}</p>}
+                  <div class="w-8 h-8 p-1/2 rounded-full border border-gray-200 bg-white mb-2 mt-2 show-slow m-auto">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#5a68ff" class="w-full">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"
+                      />
+                    </svg>
+                  </div>
+                  <p class="mb-2 text-center max-w-40 min-w-40 mx-auto">
+                    {translate(this.element, this.mode === 'timeout' ? 'auth.noResponseFromSigner' : 'auth.confirmationRequired', { domain: this.domain })}
+                  </p>
 
-                <div class="mb-2">
-                  <nl-change-account currentAccount={this.userInfo} accounts={this.accounts} />
+                  {this.mode === 'timeout' ? (
+                    <div>
+                      <a
+                        onClick={() => this.handleClose()}
+                        href={`https://${this.domain}`}
+                        target="_blank"
+                        class="nl-button text-nowrap py-2.5 px-3 w-full inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg disabled:opacity-50 disabled:pointer-events-none dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600 mb-2"
+                      >
+                        {translate(this.element, 'auth.goToDomain', { domain: this.domain })}
+                      </a>
+                      <button-base
+                        onClick={() => {
+                          this.nlCancelTimeout.emit();
+                          this.handleClose();
+                        }}
+                        titleBtn={translate(this.element, 'common.cancel')}
+                      />
+                    </div>
+                  ) : this.mode === 'rebind' ? (
+                    <iframe src={this.url} width={'180'} height={'80'} frameBorder={'0'}></iframe>
+                  ) : (
+                    <button-base onClick={() => this.handleConfirm()} titleBtn={translate(this.element, 'common.confirm')} />
+                  )}
                 </div>
-                {/* {Boolean(this.listNotifies.length) && (
+              ) : (
+                <div>
+                  <div>
+                    {this.titleBanner && <p class="mb-2 text-center show-slow max-w-40 min-w-40 mx-auto">{this.titleBanner}</p>}
+
+                    <div class="mb-2">
+                      <nl-change-account currentAccount={this.userInfo} accounts={this.accounts} />
+                    </div>
+                    {/* {Boolean(this.listNotifies.length) && (
                       <div
                         onClick={() => this.handleRetryConfirm()}
                         class="show-slow border border-yellow-600 text-yellow-600 bg-yellow-100 p-2 rounded-lg mb-2 cursor-pointer w-44 text-xs m-auto text-center"
@@ -247,54 +249,56 @@ export class NlBanner {
                         Requests: {this.listNotifies.length}
                       </div>
                     )} */}
-                {!this.userInfo ? (
-                  <div>
-                    <button-base onClick={() => this.handleLogin()} titleBtn={translate(this.element, 'auth.logIn')}>
-                      <svg
-                        style={{ display: 'none' }}
-                        slot="icon-start"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="flex-shrink-0 w-4 h-4"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z"
-                        />
-                      </svg>
-                    </button-base>
-                    <button-base onClick={() => this.handleSignup()} titleBtn={translate(this.element, 'auth.signUpLink')}>
-                      <svg
-                        style={{ display: 'none' }}
-                        slot="icon-start"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="flex-shrink-0 w-4 h-4"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"
-                        />
-                      </svg>
-                    </button-base>
+                    {!this.userInfo ? (
+                      <div>
+                        <button-base onClick={() => this.handleLogin()} titleBtn={translate(this.element, 'auth.logIn')}>
+                          <svg
+                            style={{ display: 'none' }}
+                            slot="icon-start"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke-width="1.5"
+                            stroke="currentColor"
+                            class="flex-shrink-0 w-4 h-4"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z"
+                            />
+                          </svg>
+                        </button-base>
+                        <button-base onClick={() => this.handleSignup()} titleBtn={translate(this.element, 'auth.signUpLink')}>
+                          <svg
+                            style={{ display: 'none' }}
+                            slot="icon-start"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke-width="1.5"
+                            stroke="currentColor"
+                            class="flex-shrink-0 w-4 h-4"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"
+                            />
+                          </svg>
+                        </button-base>
+                      </div>
+                    ) : (
+                      <div class="flex flex-col gap-2">
+                        {this.userInfo.authMethod === 'local' && <button-base onClick={() => this.handleImport()} titleBtn={translate(this.element, 'auth.backupKey')} />}
+                        <button-base onClick={() => this.handleLogout()} titleBtn={translate(this.element, 'auth.logOut')} />
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div class="flex flex-col gap-2">
-                    {this.userInfo.authMethod === 'local' && <button-base onClick={() => this.handleImport()} titleBtn={translate(this.element, 'auth.backupKey')} />}
-                    <button-base onClick={() => this.handleLogout()} titleBtn={translate(this.element, 'auth.logOut')} />
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </Fragment>
     );
@@ -332,14 +336,14 @@ export class NlBanner {
           {this.isOpenConfirm && needDialog ? (
             <nl-dialog>
               <div
-                class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen ' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed ${posClass} right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
+                class={`nl-banner nl-banner-frame ${this.isOpen ? 'w-52 right-2 rounded-r-lg isOpen' : 'w-12 right-0 rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 fixed ${posClass} inline-block gap-x-2 text-sm font-medium rounded-lg hover:right-2`}
               >
                 {content}
               </div>
             </nl-dialog>
           ) : (
             <div
-              class={`nl-banner ${this.isOpen ? 'w-52 h-auto right-2 rounded-r-lg isOpen' : 'rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 w-12 h-12 fixed ${posClass} right-0 inline-block gap-x-2 text-sm font-medium  rounded-lg hover:right-2  transition-all duration-300 ease-in-out`}
+              class={`nl-banner nl-banner-frame ${this.isOpen ? 'w-52 right-2 rounded-r-lg isOpen' : 'w-12 right-0 rounded-r-none hover:rounded-r-lg cursor-pointer'} z-50 fixed ${posClass} inline-block gap-x-2 text-sm font-medium rounded-lg hover:right-2`}
             >
               {content}
             </div>
