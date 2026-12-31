@@ -34,7 +34,7 @@ type NormalizedMessageOverrides = Record<string, Partial<Record<MessageKey, stri
 
 function normalizeLocale(locale: string): string | undefined {
   try {
-    return new Intl.DateTimeFormat(locale).resolvedOptions().locale.toLowerCase();
+    return Intl.getCanonicalLocales(locale)[0]?.toLowerCase();
   } catch {
     return undefined;
   }

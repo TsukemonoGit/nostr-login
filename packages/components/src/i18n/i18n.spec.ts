@@ -47,6 +47,19 @@ describe('locale resolution and message formatting', () => {
     expect(translate(target, 'welcome.title')).toBe('Welcome, friend');
   });
 
+  it('does not normalize unsupported override locales to the runtime default', () => {
+    const messages = {
+      tlh: {
+        'welcome.logIn': 'nuqneH',
+      },
+    };
+    const target = createTranslationTarget('en-US', messages);
+
+    expect(resolveLocale('tlh', messages)).toBe('tlh');
+    expect(resolveLocale('en-US', messages)).toBe('en');
+    expect(translate(target, 'welcome.logIn')).toBe('Log in');
+  });
+
   it('uses partial application overrides and falls back to the selected catalog', () => {
     const target = createTranslationTarget('ja-JP', {
       ja: {
