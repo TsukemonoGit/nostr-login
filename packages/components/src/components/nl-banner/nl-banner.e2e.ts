@@ -67,32 +67,100 @@ describe('account banner animation', () => {
     await page.close();
   });
 
-  it('opens immediately with reduced motion and leaves the account dropdown unclipped', async () => {
+  it.each([
+    { motion: 'normal', reducedMotion: false },
+    { motion: 'reduced', reducedMotion: true },
+  ])('allows selecting an account outside the banner with $motion motion', async ({ reducedMotion }) => {
     const page = await newE2EPage({ html: '<nl-banner></nl-banner>' });
-    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setViewport({ width: 800, height: 900 });
+    if (reducedMotion) {
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    }
+    await page.waitForChanges();
     await page.$eval('nl-banner', (banner: HTMLNlBannerElement) => {
       banner.userInfo = { pubkey: 'test-key', name: 'mono', authMethod: 'extension' };
+      banner.accounts = [
+        { pubkey: 'test-key', name: 'mono', authMethod: 'extension' },
+        { pubkey: 'first-key', name: 'First', authMethod: 'extension' },
+        { pubkey: 'second-key', name: 'Second', authMethod: 'extension' },
+        { pubkey: 'third-key', name: 'Third', authMethod: 'extension' },
+      ];
       banner.isOpen = true;
     });
     await page.waitForChanges();
 
-    const open = await page.evaluate(() => {
+    if (reducedMotion) {
+      const open = await page.evaluate(() => {
+        const frame = document.querySelector('nl-banner').shadowRoot.querySelector<HTMLElement>('.nl-banner-frame');
+        const menu = frame.querySelector<HTMLElement>('.nl-banner-menu');
+        return {
+          width: frame.getBoundingClientRect().width,
+          visibility: getComputedStyle(menu).visibility,
+          overflow: getComputedStyle(menu.firstElementChild).overflow,
+        };
+      });
+      expect(open.width).toBe(208);
+      expect(open.visibility).toBe('visible');
+      expect(open.overflow).toBe('visible');
+    }
+
+    await page.waitForFunction(() => {
       const frame = document.querySelector('nl-banner').shadowRoot.querySelector<HTMLElement>('.nl-banner-frame');
       const menu = frame.querySelector<HTMLElement>('.nl-banner-menu');
+      return (
+        frame.classList.contains('isOpen') &&
+        frame.getBoundingClientRect().width === 208 &&
+        menu.getBoundingClientRect().height > 0 &&
+        frame
+          .getAnimations({ subtree: true })
+          .filter(animation => animation.effect instanceof KeyframeEffect && [frame, menu, menu.firstElementChild].includes(animation.effect.target))
+          .every(animation => animation.playState === 'finished')
+      );
+    });
+
+    const switchAccount = await page.spyOnEvent('nlSwitchAccount');
+    const button = await page.evaluate(() => {
+      const rect = document.querySelector('nl-banner').shadowRoot.querySelector('nl-change-account button').getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+    await page.mouse.click(button.x, button.y);
+    await page.waitForChanges();
+
+    const target = await page.evaluate(() => {
+      const root = document.querySelector('nl-banner').shadowRoot;
+      const frame = root.querySelector('.nl-banner-frame');
+      const items = root.querySelectorAll('nl-change-account ul > li.nl-select-option');
+      const item = items[2];
+      const rect = item.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      let visible = true;
+      for (let element: Element = item; element; element = element.parentElement) {
+        const style = getComputedStyle(element);
+        visible &&= style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0;
+      }
       return {
-        width: frame.getBoundingClientRect().width,
-        visibility: getComputedStyle(menu).visibility,
-        overflow: getComputedStyle(menu.firstElementChild).overflow,
+        count: items.length,
+        top: rect.top,
+        bottom: rect.bottom,
+        frameBottom: frame.getBoundingClientRect().bottom,
+        viewportBottom: window.innerHeight,
+        visible,
+        hit: item.contains(root.elementFromPoint(x, y)),
+        x,
+        y,
       };
     });
-    expect(open.width).toBe(208);
-    expect(open.visibility).toBe('visible');
-    expect(open.overflow).toBe('visible');
+    expect(target.count).toBe(3);
+    expect(target.top).toBeGreaterThan(target.frameBottom);
+    expect(target.bottom).toBeLessThan(target.viewportBottom);
+    expect(target.visible).toBe(true);
+    expect(target.hit).toBe(true);
 
-    await page.evaluate(() => document.querySelector('nl-banner').shadowRoot.querySelector<HTMLButtonElement>('nl-change-account button').click());
+    await page.mouse.click(target.x, target.y);
     await page.waitForChanges();
-    const dropdownDisplay = await page.evaluate(() => getComputedStyle(document.querySelector('nl-banner').shadowRoot.querySelector('nl-change-account ul')).display);
-    expect(dropdownDisplay).toBe('flex');
+    expect(switchAccount.length).toBe(1);
+    expect(switchAccount.lastEvent.detail).toEqual({ pubkey: 'third-key', name: 'Third', authMethod: 'extension' });
     await page.close();
   });
 });
