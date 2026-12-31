@@ -30,9 +30,9 @@ describe('account banner animation', () => {
         animations.forEach(animation => (animation.currentTime = time));
         return sample();
       };
-      const horizontal = at(150);
-      const vertical = at(450);
-      const open = at(650);
+      const horizontal = at(75);
+      const vertical = at(225);
+      const open = at(300);
 
       banner.isOpen = false;
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -42,7 +42,7 @@ describe('account banner animation', () => {
         closingAnimations.forEach(animation => (animation.currentTime = time));
         return sample();
       };
-      return { closed, horizontal, vertical, open, closingVertical: closingAt(150), closingHorizontal: closingAt(450), closedAgain: closingAt(650) };
+      return { closed, horizontal, vertical, open, closingVertical: closingAt(75), closingHorizontal: closingAt(225), closedAgain: closingAt(300) };
     });
 
     expect(stages.closed.height).toBe(48);

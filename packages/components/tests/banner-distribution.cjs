@@ -91,7 +91,7 @@ async function main() {
           animations.forEach(animation => (animation.currentTime = time));
           return sample();
         };
-        return { closed, horizontal: at(150), vertical: at(450), open: at(650) };
+        return { closed, horizontal: at(75), vertical: at(225), open: at(300) };
       });
 
       assert.equal(stages.closed.width, 48);
