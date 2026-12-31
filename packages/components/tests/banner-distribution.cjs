@@ -83,21 +83,36 @@ async function main() {
         });
 
         const closed = sample();
-        frame.querySelector('div.block > div').click();
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const animations = frame.getAnimations({ subtree: true });
-        animations.forEach(animation => animation.pause());
+        const animations = await new Promise((resolve, reject) => {
+          const observer = new MutationObserver(() => {
+            if (!frame.classList.contains('isOpen')) return;
+            clearTimeout(timeout);
+            observer.disconnect();
+            const active = frame.getAnimations({ subtree: true });
+            active.forEach(animation => animation.pause());
+            resolve(active);
+          });
+          const timeout = setTimeout(() => {
+            observer.disconnect();
+            reject(new Error('Banner did not open'));
+          }, 5000);
+          observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
+          frame.querySelector('div.block > div').click();
+        });
+        if (!animations.some(animation => animation instanceof CSSTransition && animation.transitionProperty === 'width' && animation.effect.target === frame)) {
+          throw new Error('Banner width transition did not start');
+        }
         const at = time => {
           animations.forEach(animation => (animation.currentTime = time));
           return sample();
         };
-        return { closed, horizontal: at(150), vertical: at(450), open: at(650) };
+        return { closed, horizontal: at(75), vertical: at(225), open: at(300) };
       });
 
       assert.equal(stages.closed.width, 48);
       assert.equal(stages.closed.height, 48);
       assert.equal(stages.closed.visibility, 'hidden');
-      assert.ok(stages.horizontal.width > stages.closed.width && stages.horizontal.width < stages.open.width);
+      assert.ok(stages.horizontal.width > stages.closed.width && stages.horizontal.width < stages.open.width, `${format}: ${JSON.stringify(stages)}`);
       assert.equal(stages.horizontal.height, stages.closed.height);
       assert.equal(stages.horizontal.visibility, 'hidden');
       assert.equal(stages.vertical.width, stages.open.width);

@@ -21,28 +21,54 @@ describe('account banner animation', () => {
       });
 
       const closed = sample();
-      banner.isOpen = true;
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-
-      const animations = frame.getAnimations({ subtree: true });
-      animations.forEach(animation => animation.pause());
+      const captureTransitions = (isOpen: boolean) =>
+        new Promise<Animation[]>((resolve, reject) => {
+          const observer = new MutationObserver(() => {
+            if (frame.classList.contains('isOpen') !== isOpen) return;
+            clearTimeout(timeout);
+            observer.disconnect();
+            const active = frame.getAnimations({ subtree: true });
+            active.forEach(animation => animation.pause());
+            resolve(active);
+          });
+          const timeout = setTimeout(() => {
+            observer.disconnect();
+            reject(new Error(`Banner did not ${isOpen ? 'open' : 'close'}`));
+          }, 5000);
+          observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
+          banner.isOpen = isOpen;
+        });
+      const animations = await captureTransitions(true);
+      if (
+        !animations.some(
+          animation =>
+            animation instanceof CSSTransition && animation.transitionProperty === 'width' && animation.effect instanceof KeyframeEffect && animation.effect.target === frame,
+        )
+      ) {
+        throw new Error('Banner width transition did not start');
+      }
       const at = (time: number) => {
         animations.forEach(animation => (animation.currentTime = time));
         return sample();
       };
-      const horizontal = at(150);
-      const vertical = at(450);
-      const open = at(650);
+      const horizontal = at(75);
+      const vertical = at(225);
+      const open = at(300);
 
-      banner.isOpen = false;
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      const closingAnimations = frame.getAnimations({ subtree: true });
-      closingAnimations.forEach(animation => animation.pause());
+      const closingAnimations = await captureTransitions(false);
+      if (
+        !closingAnimations.some(
+          animation =>
+            animation instanceof CSSTransition && animation.transitionProperty === 'width' && animation.effect instanceof KeyframeEffect && animation.effect.target === frame,
+        )
+      ) {
+        throw new Error('Banner width transition did not start closing');
+      }
       const closingAt = (time: number) => {
         closingAnimations.forEach(animation => (animation.currentTime = time));
         return sample();
       };
-      return { closed, horizontal, vertical, open, closingVertical: closingAt(150), closingHorizontal: closingAt(450), closedAgain: closingAt(650) };
+      return { closed, horizontal, vertical, open, closingVertical: closingAt(75), closingHorizontal: closingAt(225), closedAgain: closingAt(300) };
     });
 
     expect(stages.closed.height).toBe(48);
