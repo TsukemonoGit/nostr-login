@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, Fragment, h, Listen, Prop, Watch } from '@stencil/core';
 import { AuthMethod, ConnectionString, CURRENT_MODULE, Info, MessageKey, NlTheme, RecentType } from '@/types';
 import { state } from '@/store';
-import { getLocaleDirection, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate, translateRich } from '@/i18n';
+import { getLocaleDirection, getLocaleMessageOverride, LocaleMessageOverrides, LocaleSelection, resolveLocale, translate, translateRich } from '@/i18n';
 
 @Component({
   tag: 'nl-auth',
@@ -23,8 +23,8 @@ export class NlAuth {
   @Prop() isOTP: boolean = false;
   @Prop() authUrl: string = '';
   @Prop() iframeUrl: string = '';
-  @Prop() error: string = '';
-  @Prop() errorKey?: MessageKey;
+  @Prop({ mutable: true }) error: string = '';
+  @Prop({ mutable: true }) errorKey?: MessageKey;
   @Prop() localSignup: boolean = false;
   @Prop() signupNjump: boolean = false;
   @Prop() njumpIframe: string = '';
@@ -124,6 +124,8 @@ export class NlAuth {
     state.isLoadingExtension = false;
     state.authUrl = '';
     state.isOTP = false;
+    this.errorKey = undefined;
+    this.error = '';
     state.errorKey = '';
     state.error = '';
   }
@@ -142,8 +144,8 @@ export class NlAuth {
     const classWrapper = `w-full h-full fixed top-0 start-0 z-[80] overflow-x-hidden overflow-y-auto flex items-center ${this.darkMode ? 'dark' : ''}`;
     const currentModule = state.path.at(-1);
     const locale = resolveLocale(this.locale, this.messages);
-    const localizedWelcomeTitle = this.messages?.[locale]?.['welcome.title'] ?? this.messages?.[locale.split('-')[0]]?.['welcome.title'];
-    const localizedWelcomeDescription = this.messages?.[locale]?.['welcome.description'] ?? this.messages?.[locale.split('-')[0]]?.['welcome.description'];
+    const localizedWelcomeTitle = getLocaleMessageOverride(this.messages, locale, 'welcome.title');
+    const localizedWelcomeDescription = getLocaleMessageOverride(this.messages, locale, 'welcome.description');
 
     if (currentModule !== this.prevPath && this.prevPath === CURRENT_MODULE.CONNECTION_STRING) {
       this.nlNostrConnectDefaultCancel.emit();

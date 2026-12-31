@@ -183,7 +183,7 @@ export class NlSigninBunkerUrl {
             </div>
           )}
 
-          {this.scanError && (
+          {(this.scanErrorKey || this.scanError) && (
             <div class="mb-2">
               <p class="nl-error font-light text-center text-sm">{this.scanErrorKey ? translate(this.element, this.scanErrorKey) : this.scanError}</p>
             </div>

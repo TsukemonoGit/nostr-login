@@ -30,24 +30,52 @@ const formatterCache = new Map<string, IntlMessageFormat>();
 const rtlLanguages = new Set(['ar', 'fa', 'he', 'ps', 'ur', 'yi']);
 const defaultLocale = 'en';
 
-export function resolveLocale(selection?: LocaleSelection, overrides?: LocaleMessageOverrides): string {
+type NormalizedMessageOverrides = Record<string, Partial<Record<MessageKey, string>>>;
+
+function normalizeLocale(locale: string): string | undefined {
+  try {
+    return new Intl.DateTimeFormat(locale).resolvedOptions().locale.toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeMessageOverrides(overrides?: LocaleMessageOverrides): NormalizedMessageOverrides {
+  const normalized: NormalizedMessageOverrides = {};
+
+  for (const [locale, messages] of Object.entries(overrides || {})) {
+    const normalizedLocale = normalizeLocale(locale);
+    if (!normalizedLocale) continue;
+    normalized[normalizedLocale] = { ...normalized[normalizedLocale], ...messages };
+  }
+
+  return normalized;
+}
+
+function resolveLocaleFromNormalized(selection: LocaleSelection | undefined, overrides: NormalizedMessageOverrides): string {
   const candidates = selection === 'auto' ? (typeof navigator === 'undefined' ? [] : [...(navigator.languages || []), navigator.language]) : [selection || defaultLocale];
 
   for (const candidate of candidates) {
-    let canonical: string;
-    try {
-      canonical = new Intl.DateTimeFormat(candidate).resolvedOptions().locale;
-    } catch {
-      continue;
-    }
-
-    const exact = canonical.toLowerCase();
+    const exact = normalizeLocale(candidate);
+    if (!exact) continue;
     const language = exact.split('-')[0];
-    if (catalogs[exact] || overrides?.[exact]) return exact;
-    if (catalogs[language] || overrides?.[language]) return language;
+    if (catalogs[exact] || overrides[exact]) return exact;
+    if (catalogs[language] || overrides[language]) return language;
   }
 
   return defaultLocale;
+}
+
+export function resolveLocale(selection?: LocaleSelection, overrides?: LocaleMessageOverrides): string {
+  return resolveLocaleFromNormalized(selection, normalizeMessageOverrides(overrides));
+}
+
+export function getLocaleMessageOverride(overrides: LocaleMessageOverrides | undefined, locale: string, key: MessageKey): string | undefined {
+  const normalizedOverrides = normalizeMessageOverrides(overrides);
+  const normalizedLocale = normalizeLocale(locale);
+  if (!normalizedLocale) return undefined;
+  const language = normalizedLocale.split('-')[0];
+  return normalizedOverrides[normalizedLocale]?.[key] ?? normalizedOverrides[language]?.[key];
 }
 
 export function getLocaleDirection(locale: string): 'ltr' | 'rtl' {
@@ -76,13 +104,14 @@ function findI18nOwner(element: HTMLElement): HTMLElement | undefined {
 
 function getMessageFormatter(element: HTMLElement, key: MessageKey): IntlMessageFormat {
   const owner = findI18nOwner(element) as (HTMLElement & { locale?: LocaleSelection; messages?: LocaleMessageOverrides }) | undefined;
-  const locale = resolveLocale(owner?.locale, owner?.messages);
+  const messages = normalizeMessageOverrides(owner?.messages);
+  const locale = resolveLocaleFromNormalized(owner?.locale, messages);
   const language = locale.split('-')[0];
   const candidates = [...new Set([locale, language, defaultLocale])];
   let message: string | undefined;
 
   for (const candidate of candidates) {
-    const override = owner?.messages?.[candidate]?.[key];
+    const override = messages[candidate]?.[key];
     message = override !== undefined ? override : catalogs[candidate]?.[key];
     if (message !== undefined) break;
   }

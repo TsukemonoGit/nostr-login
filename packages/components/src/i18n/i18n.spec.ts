@@ -2,7 +2,7 @@ import { IntlMessageFormat } from 'intl-messageformat';
 import { h } from '@stencil/core';
 import type { VNode } from '@stencil/core';
 import { LocaleMessageOverrides } from '@/types';
-import { resolveLocale, translate, translateRich } from './index';
+import { getLocaleMessageOverride, resolveLocale, translate, translateRich } from './index';
 import en from './messages/en';
 import ja from './messages/ja';
 
@@ -32,6 +32,19 @@ describe('locale resolution and message formatting', () => {
   it('uses Japanese for regional locales and English for unsupported locales', () => {
     expect(resolveLocale('ja-JP')).toBe('ja');
     expect(resolveLocale('fr-FR')).toBe('en');
+  });
+
+  it('normalizes regional override keys for locale selection and lookup', () => {
+    const messages = {
+      'en-GB': {
+        'welcome.title': 'Welcome, friend',
+      },
+    };
+    const target = createTranslationTarget('en-gb', messages);
+
+    expect(resolveLocale('en-gb', messages)).toBe('en-gb');
+    expect(getLocaleMessageOverride(messages, 'en-gb', 'welcome.title')).toBe('Welcome, friend');
+    expect(translate(target, 'welcome.title')).toBe('Welcome, friend');
   });
 
   it('uses partial application overrides and falls back to the selected catalog', () => {
