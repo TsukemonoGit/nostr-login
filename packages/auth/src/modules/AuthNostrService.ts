@@ -218,6 +218,8 @@ class AuthNostrService extends EventEmitter implements Signer {
     console.log('[nostrConnect] Generated bunkerUrl', info.bunkerUrl);
 
     if (!importConnect) {
+      // signEvent は localSigner を優先するので、前のローカル鍵を残さない
+      this.localSigner = null;
       console.log('[nostrConnect] Calling onAuth');
       this.onAuth('login', info);
     }
@@ -408,6 +410,8 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public setOTP(pubkey: string, data: string) {
     this.beginAuthAttempt();
+    // OTP は署名器を持たないので、前のアカウントの鍵で署名しないよう破棄する
+    this.releaseSigner();
     const info: Info = { pubkey, authMethod: 'otp', otpData: data };
     this.onAuth('login', info);
   }
@@ -676,6 +680,9 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     // 認証状態が変わるので、進行中の古い非同期ログインを無効化する
     this.authGeneration++;
+
+    // nlAuth を受けたアプリがすぐ署名しても正しい署名先になるよう、通知より先に発火する
+    this.emit('authChange', info);
 
     if (info && this.params.userInfo && (info.pubkey !== this.params.userInfo.pubkey || info.authMethod !== this.params.userInfo.authMethod)) {
       const event = new CustomEvent('nlAuth', { detail: { type: 'logout' } });
@@ -1035,6 +1042,7 @@ class AuthNostrService extends EventEmitter implements Signer {
         throw cancelledError();
       }
 
+      this.localSigner = null;
       this.onAuth(type, info);
     } catch (e) {
       console.error('nostr login auth failed', e);

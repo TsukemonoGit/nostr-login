@@ -90,6 +90,12 @@ export class NostrLoginInitializer {
       this.updateAccounts();
     });
 
+    // モーダルからのアカウント追加は switchAccount を通らないので、ここで window.nostr を戻す。
+    // onUserInfo はプロフィール取得でも発火し、拡張機能への要求中に戻してしまうので使わない。
+    this.authNostrService.on('authChange', (info: Info | null) => {
+      if (info?.authMethod !== 'extension') this.extensionService.unsetExtension(this.nostr);
+    });
+
     this.authNostrService.on('onUserInfo', info => {
       this.bannerManager.onUserInfo(info);
       this.modalManager.onUserInfo();
