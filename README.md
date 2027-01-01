@@ -52,6 +52,23 @@ initNostrLogin({
 
 `window.nostr` が初期化され、未認証時は初回呼び出しで自動的に認証フローが起動します。
 
+### `window.nostr` は使うたびに参照する
+
+ブラウザ拡張でログインしている間、`window.nostr` は拡張機能のオブジェクトに置きかわります。別の方式のアカウントに切りかえると、nostr-login のオブジェクトに戻ります。
+
+そのため、`window.nostr` を変数に保存して使い回さないでください。保存した時点のオブジェクトが呼ばれ続け、画面では切りかわっていても前の拡張機能で署名されることがあります。
+
+```javascript
+// NG: 保存した時点のオブジェクトを使い続ける
+const nostr = window.nostr;
+await nostr.signEvent(event);
+
+// OK: 呼び出すたびに window.nostr を参照する
+await window.nostr.signEvent(event);
+```
+
+アカウントの切りかえは `nlAuth` イベントで検知できます。表示中の pubkey などは、このイベントで取り直してください。
+
 認証フローを手動で起動する場合：
 
 ```javascript
