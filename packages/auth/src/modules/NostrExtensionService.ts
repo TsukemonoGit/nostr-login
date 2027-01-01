@@ -7,6 +7,7 @@ const win = window as Record<string, any>;
 class NostrExtensionService extends EventEmitter {
   private params: NostrParams;
   private nostrExtension: any | undefined;
+  private nostr?: Nostr;
 
   constructor(params: NostrParams) {
     super();
@@ -14,6 +15,7 @@ class NostrExtensionService extends EventEmitter {
   }
 
   public startCheckingExtension(nostr: Nostr) {
+    this.nostr = nostr;
     if (this.checkExtension(nostr)) return;
 
     // watch out for extension trying to overwrite us
@@ -59,8 +61,15 @@ class NostrExtensionService extends EventEmitter {
   }
 
   private async setExtensionReadPubkey(expectedPubkey?: string) {
+    // 拡張機能によっては応答の受信に window.nostr を参照するので、呼び出し前に差し替える
     win.nostr = this.nostrExtension;
-    const pubkey = await win.nostr.getPublicKey();
+    let pubkey: string;
+    try {
+      pubkey = await win.nostr.getPublicKey();
+    } catch (e) {
+      if (this.params.userInfo?.authMethod !== 'extension') this.unsetExtension(this.nostr!);
+      throw e;
+    }
     if (expectedPubkey && expectedPubkey !== pubkey) {
       this.emit('extensionLogout');
     } else {

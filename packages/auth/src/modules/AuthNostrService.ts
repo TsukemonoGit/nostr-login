@@ -35,6 +35,10 @@ class AuthNostrService extends EventEmitter implements Signer {
   private pool: RelayPool;
   private profilePool: RelayPool;
   private signer: Nip46Signer | null = null;
+  // 接続中の署名器。成功するまで現在のアカウントの signer は置きかえない
+  private pendingSigner: Nip46Signer | null = null;
+  // 接続中の署名器のためだけに追加したリレー。失敗・キャンセル時に取り除く
+  private pendingRelays: string[] = [];
   private localSigner: PrivateKeySigner | null = null;
   private params: NostrParams;
   private signerPromise?: Promise<void>;
@@ -112,7 +116,9 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public cancelNostrConnect() {
     console.log('cancelNostrConnect called');
-    this.cancelActiveAuth();
+    // 進行中の接続だけを取り消し、現在のアカウントの署名器は残す
+    this.beginAuthAttempt();
+    this.resetAuth();
     this.resetNostrConnectKeys();
   }
 
@@ -126,9 +132,9 @@ class AuthNostrService extends EventEmitter implements Signer {
    */
   public cancelPendingRequests() {
     console.log('cancelPendingRequests called (signer preserved)');
-    if (this.signer && this.signer.rpc) {
+    for (const signer of [this.signer, this.pendingSigner]) {
       try {
-        (this.signer.rpc as any).clearPendingRequests?.();
+        signer?.rpc.clearPendingRequests();
       } catch (e) {
         console.warn('Failed to clear pending requests', e);
       }
@@ -218,6 +224,8 @@ class AuthNostrService extends EventEmitter implements Signer {
     console.log('[nostrConnect] Generated bunkerUrl', info.bunkerUrl);
 
     if (!importConnect) {
+      // signEvent は localSigner を優先するので、前のローカル鍵を残さない
+      this.localSigner = null;
       console.log('[nostrConnect] Calling onAuth');
       this.onAuth('login', info);
     }
@@ -360,8 +368,9 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public async setLocal(info: Info, signup?: boolean) {
     const generation = this.beginAuthAttempt();
-    this.releaseSigner();
+    // 鍵が不正な場合に現在の署名器を失わないよう、破棄より先に作る
     const localSigner = new PrivateKeySigner(info.sk!);
+    this.releaseSigner();
     this.localSigner = localSigner;
 
     if (signup) await createProfile(info, this.profilePool, localSigner, this.params.optionsModal.signupRelays, this.params.optionsModal.outboxRelays);
@@ -408,6 +417,8 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public setOTP(pubkey: string, data: string) {
     this.beginAuthAttempt();
+    // OTP は署名器を持たないので、前のアカウントの鍵で署名しないよう破棄する
+    this.releaseSigner();
     const info: Info = { pubkey, authMethod: 'otp', otpData: data };
     this.onAuth('login', info);
   }
@@ -469,9 +480,15 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     const eventToAddAccount = Boolean(this.params.userInfo);
 
-    await this.initSigner(info, { eventToAddAccount });
+    const signer = await this.initSigner(info, { eventToAddAccount, commit: false });
 
-    const userPubkey = await this.signer!.createAccount2({ bunkerPubkey: info.signerPubkey!, name, domain, perms: this.params.optionsModal.perms });
+    let userPubkey: string;
+    try {
+      userPubkey = await signer!.createAccount2({ bunkerPubkey: info.signerPubkey!, name, domain, perms: this.params.optionsModal.perms });
+    } catch (e) {
+      if (this.pendingSigner === signer) this.discardPendingSigner();
+      throw e;
+    }
 
     return {
       bunkerUrl: `bunker://${userPubkey}?relay=${info.relays?.[0]}`,
@@ -484,13 +501,13 @@ class AuthNostrService extends EventEmitter implements Signer {
     if (!signer || !signer.rpc) return;
     // RPC pending requestsをクリア
     try {
-      (signer.rpc as any).clearPendingRequests?.();
+      signer.rpc.clearPendingRequests();
     } catch (e) {
       console.warn('Failed to clear pending requests', e);
     }
     // RPC subscriptionを停止
     try {
-      (signer.rpc as any).stop?.();
+      signer.rpc.stop();
     } catch (e) {
       console.warn('Failed to stop RPC subscription', e);
     }
@@ -510,19 +527,33 @@ class AuthNostrService extends EventEmitter implements Signer {
     }
   }
 
+  private discardPendingSigner() {
+    this.stopSignerRpc(this.pendingSigner);
+    this.pendingSigner = null;
+    for (const r of this.pendingRelays) {
+      this.pool.removeRelay(r);
+    }
+    this.pendingRelays = [];
+  }
+
+  private addPendingRelay(url: string) {
+    if (this.pool.relayUrls.includes(url)) return;
+    this.pool.addRelay(url);
+    this.pendingRelays.push(url);
+  }
+
   /**
    * 未完了の signer 初期化だけをキャンセルする。
-   * コミット済みのセッション（signerErrCallback が無い状態）には触らない。
+   * コミット済みのセッション（this.signer）には触らない。
    */
   private cancelPendingSignerInit() {
     const errCallback = this.signerErrCallback;
-    if (!errCallback) return;
+    if (!errCallback && !this.pendingSigner) return;
     this.signerErrCallback = undefined;
-    this.stopSignerRpc(this.signer);
-    this.signer = null;
+    this.discardPendingSigner();
     this.signerPromise = undefined;
-    this.pool.removeAllRelays();
-    errCallback(cancelledError());
+    if (!this.signer) this.pool.removeAllRelays();
+    errCallback?.(cancelledError());
   }
 
   /**
@@ -551,6 +582,7 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     // signerを削除
     this.signer = null;
+    this.discardPendingSigner();
 
     // signerPromiseのコールバックを呼んで中断
     const errCallback = this.signerErrCallback;
@@ -601,6 +633,7 @@ class AuthNostrService extends EventEmitter implements Signer {
     // ローカルセッションを即座に切り離す
     if (this.signer === signer) this.signer = null;
     this.localSigner = null;
+    this.discardPendingSigner();
     const errCallback = this.signerErrCallback;
     this.signerErrCallback = undefined;
     if (errCallback) errCallback(cancelledError());
@@ -615,7 +648,7 @@ class AuthNostrService extends EventEmitter implements Signer {
     // （新しい signer が使っている可能性があるため）。
     void notifySigner.finally(() => {
       this.stopSignerRpc(signer);
-      if (!this.signer) this.pool.removeAllRelays();
+      if (!this.signer && !this.pendingSigner) this.pool.removeAllRelays();
     });
   }
 
@@ -676,6 +709,9 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     // 認証状態が変わるので、進行中の古い非同期ログインを無効化する
     this.authGeneration++;
+
+    // nlAuth を受けたアプリがすぐ署名しても正しい署名先になるよう、通知より先に発火する
+    this.emit('authChange', info);
 
     if (info && this.params.userInfo && (info.pubkey !== this.params.userInfo.pubkey || info.authMethod !== this.params.userInfo.authMethod)) {
       const event = new CustomEvent('nlAuth', { detail: { type: 'logout' } });
@@ -798,7 +834,8 @@ class AuthNostrService extends EventEmitter implements Signer {
       console.log('startAuth: previous auth still active, cancelling it first');
       // nostrconnect の鍵/secret はリセットしない。
       // モーダル表示時に生成済みのリンクと nostrConnect() が使う鍵を一致させるため。
-      this.cancelActiveAuth();
+      this.beginAuthAttempt();
+      this.resetAuth();
     }
 
     this.readyPromise = new Promise<void>(ok => (this.readyCallback = ok));
@@ -840,7 +877,8 @@ class AuthNostrService extends EventEmitter implements Signer {
     return this.signer!.connect(info.token, perms, await this.buildClientMetadata());
   }
 
-  public async initSigner(info: Info, { listen = false, connect = false, eventToAddAccount = false } = {}) {
+  /** commit が false の場合、成功しても現在の signer は置きかえず pendingSigner のままにする */
+  public async initSigner(info: Info, { listen = false, connect = false, eventToAddAccount = false, commit = true } = {}) {
     const generation = this.authGeneration;
 
     // 既存のsignerPromiseがあれば待機（この呼び出し自身の Promise と取り違えないようローカルに保持）
@@ -897,9 +935,11 @@ class AuthNostrService extends EventEmitter implements Signer {
       try {
         if (this.isStaleAuth(generation)) throw cancelledError();
 
+        this.discardPendingSigner();
+
         if (info.relays && !info.iframeUrl) {
           for (const r of info.relays) {
-            this.pool.addRelay(r);
+            this.addPendingRelay(r);
           }
         }
 
@@ -909,18 +949,20 @@ class AuthNostrService extends EventEmitter implements Signer {
         const signer = new Nip46Signer(this.pool, localSigner, info.signerPubkey!, iframeOrigin);
         createdSigner = signer;
         if (this.isStaleAuth(generation)) throw cancelledError();
-        this.signer = signer;
+        this.pendingSigner = signer;
 
         // ログイン成功時の onAuth() でも世代は進むため、継続して使う通知は
-        // 世代ではなく「その signer が現在のセッションか」で判定する
+        // 世代ではなく「その signer が現在のセッションか接続中か」で判定する
+        const isActive = () => this.signer === signer || this.pendingSigner === signer;
+
         signer.on('iframeRestart', async () => {
-          if (this.signer !== signer) return;
+          if (!isActive()) return;
           const iframeUrl = info.iframeUrl + (info.iframeUrl!.includes('?') ? '&' : '?') + 'pubkey=' + info.pubkey + '&rebind=' + localSigner.pubkey;
           this.emit('iframeRestart', { pubkey: info.pubkey, iframeUrl });
         });
 
         signer.on('authUrl', (url: string) => {
-          if (this.signer !== signer) return;
+          if (!isActive()) return;
           console.log('nostr login auth url', url);
           this.emit('onAuthUrl', { url, iframeUrl: info.iframeUrl, eventToAddAccount });
         });
@@ -934,7 +976,7 @@ class AuthNostrService extends EventEmitter implements Signer {
         }
 
         // キャンセル・置き換え後に後始末が進まないようにする
-        if (this.isStaleAuth(generation) || this.signer !== signer) {
+        if (this.isStaleAuth(generation) || this.pendingSigner !== signer) {
           throw cancelledError();
         }
 
@@ -942,18 +984,19 @@ class AuthNostrService extends EventEmitter implements Signer {
         // 取得中に別の認証が始まったら共有プールのリレーには触らない
         try {
           const newRelays = await signer.switchRelays();
-          if (this.isStaleAuth(generation) || this.signer !== signer) {
+          if (this.isStaleAuth(generation) || this.pendingSigner !== signer) {
             throw cancelledError();
           }
           if (newRelays && newRelays.length > 0) {
             // 一時的にリレーゼロにならないよう、先に追加してから削除
             const oldRelays = this.pool.relayUrls;
             for (const r of newRelays) {
-              this.pool.addRelay(r);
+              this.addPendingRelay(r);
             }
             // 古いリレーを削除（新規に含まれないものを除外）
+            // 一時的な signer の場合は、現在のアカウントが使うリレーを残す
             for (const r of oldRelays) {
-              if (!newRelays.includes(r)) {
+              if ((commit || !this.signer) && !newRelays.includes(r)) {
                 this.pool.removeRelay(r);
               }
             }
@@ -964,8 +1007,15 @@ class AuthNostrService extends EventEmitter implements Signer {
           console.warn('NIP-46 switch_relays failed (non-fatal):', e);
         }
 
-        if (this.isStaleAuth(generation) || this.signer !== signer) {
+        if (this.isStaleAuth(generation) || this.pendingSigner !== signer) {
           throw cancelledError();
+        }
+
+        if (commit) {
+          this.stopSignerRpc(this.signer);
+          this.signer = signer;
+          this.pendingSigner = null;
+          this.pendingRelays = [];
         }
 
         info.pubkey = signer.userPubkey as string;
@@ -978,11 +1028,9 @@ class AuthNostrService extends EventEmitter implements Signer {
         succeed();
       } catch (e) {
         console.error('initSigner failure', e);
-        // 新しいセッションの signer に置き換わっていたら、そちらは消さない
-        if (createdSigner) {
-          if (this.signer === createdSigner) this.signer = null;
-          this.stopSignerRpc(createdSigner);
-        }
+        // 新しい試行の signer に置き換わっていたら、そちらは消さない
+        if (this.pendingSigner === createdSigner) this.discardPendingSigner();
+        else this.stopSignerRpc(createdSigner);
         if (this.signerErrCallback === errCallback) this.signerErrCallback = undefined;
         if (this.signerPromise === signerPromise) this.signerPromise = undefined;
         fail(e);
@@ -991,7 +1039,7 @@ class AuthNostrService extends EventEmitter implements Signer {
 
     void run();
     await signerPromise;
-    return createdSigner;
+    return createdSigner as Nip46Signer | null;
   }
 
   public async authNip46(
@@ -1035,6 +1083,7 @@ class AuthNostrService extends EventEmitter implements Signer {
         throw cancelledError();
       }
 
+      this.localSigner = null;
       this.onAuth(type, info);
     } catch (e) {
       console.error('nostr login auth failed', e);
@@ -1054,16 +1103,15 @@ class AuthNostrService extends EventEmitter implements Signer {
     // NIP-46 署名: リトライ付き
     const maxRetries = 2;
     let lastError: any;
+    const { signer, isSameAccount, assertSameAccount } = this.captureSigner();
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        if (!this.signer) {
-          throw new Error('Signer is not initialized. Please reconnect.');
-        }
         await this.ensureRelayConnection();
-        event.pubkey = this.signer.userPubkey;
+        assertSameAccount();
+        event.pubkey = signer.userPubkey;
         event.id = getEventHash(event);
-        const signedResult = await this.signer?.sign(event);
+        const signedResult = await signer.sign(event);
         // signerが返した完全なsigned eventがあればpubkey/id/sigを採用
         if (typeof signedResult === 'object' && signedResult.sig) {
           event.pubkey = signedResult.pubkey || event.pubkey;
@@ -1080,7 +1128,8 @@ class AuthNostrService extends EventEmitter implements Signer {
         const isSignerRejected = e instanceof Nip46Error && e.code === 'SIGNER_REJECTED';
         const isCancelled = e instanceof Error && (e.message === 'Cancelled by user' || e.message === 'cancelled');
 
-        if (attempt < maxRetries && !isSignerRejected && !isCancelled) {
+        // アカウントが切りかわった場合は、別の鍵で再試行しない
+        if (attempt < maxRetries && !isSignerRejected && !isCancelled && isSameAccount()) {
           console.warn(`signEvent attempt ${attempt + 1}/${maxRetries + 1} failed, retrying...`, e);
           try {
             await this.forceReconnect();
@@ -1093,6 +1142,25 @@ class AuthNostrService extends EventEmitter implements Signer {
       }
     }
     throw lastError;
+  }
+
+  /**
+   * 呼び出し時点の署名器を控える。リレー接続を待つ間にアカウントが
+   * 切りかわっていないかは、isSameAccount / assertSameAccount で確認する。
+   */
+  private captureSigner() {
+    const signer = this.signer;
+    if (!signer) throw new Error('Signer is not initialized. Please reconnect.');
+    const account = this.params.userInfo;
+    // 拡張機能などへの切りかえでは signer が残るので、アカウントも比べる
+    const isSameAccount = () => {
+      const current = this.params.userInfo;
+      return this.signer === signer && current?.pubkey === account?.pubkey && current?.authMethod === account?.authMethod;
+    };
+    const assertSameAccount = () => {
+      if (!isSameAccount()) throw new Error('Account changed. Please retry.');
+    };
+    return { signer, isSameAccount, assertSameAccount };
   }
 
   /**
@@ -1141,32 +1209,40 @@ class AuthNostrService extends EventEmitter implements Signer {
     if (this.localSigner) {
       return this.localSigner.encrypt({ pubkey }, plaintext);
     }
+    const { signer, assertSameAccount } = this.captureSigner();
     await this.ensureRelayConnection();
-    return this.signer!.encrypt(pubkey, plaintext);
+    assertSameAccount();
+    return signer.encrypt(pubkey, plaintext);
   }
 
   public async decrypt04(pubkey: string, ciphertext: string) {
     if (this.localSigner) {
       return this.localSigner.decrypt({ pubkey }, ciphertext);
     }
+    const { signer, assertSameAccount } = this.captureSigner();
     await this.ensureRelayConnection();
-    return this.signer!.decrypt(pubkey, ciphertext);
+    assertSameAccount();
+    return signer.decrypt(pubkey, ciphertext);
   }
 
   public async encrypt44(pubkey: string, plaintext: string) {
     if (this.localSigner) {
       return this.nip44Codec.encrypt(this.localSigner.privateKey!, pubkey, plaintext);
     }
+    const { signer, assertSameAccount } = this.captureSigner();
     await this.ensureRelayConnection();
-    return this.signer!.nip44Encrypt(pubkey, plaintext);
+    assertSameAccount();
+    return signer.nip44Encrypt(pubkey, plaintext);
   }
 
   public async decrypt44(pubkey: string, ciphertext: string) {
     if (this.localSigner) {
       return this.nip44Codec.decrypt(this.localSigner.privateKey!, pubkey, ciphertext);
     }
+    const { signer, assertSameAccount } = this.captureSigner();
     await this.ensureRelayConnection();
-    return this.signer!.nip44Decrypt(pubkey, ciphertext);
+    assertSameAccount();
+    return signer.nip44Decrypt(pubkey, ciphertext);
   }
 }
 
