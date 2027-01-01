@@ -5,6 +5,8 @@ import { localStorageGetAccounts, localStorageGetCurrent, localStorageGetRecents
 import { Info } from '@konemono/nostr-login-components/dist/types/types';
 import { NostrObjectParams } from './modules/Nostr';
 import { isCancelledError } from './modules/nip46';
+import { nip19 } from 'nostr-tools';
+import { bytesToHex } from '@noble/hashes/utils';
 
 export class NostrLoginInitializer {
   public extensionService: NostrExtensionService;
@@ -368,11 +370,14 @@ export class NostrLoginInitializer {
 
     if (!o.method || !o.pubkey) throw new Error('Invalid pubkey');
 
+    // nlAuth の localNsec は nsec1 形式だが、内部では hex で扱う
+    const sk = o.localNsec?.startsWith('nsec1') ? bytesToHex(nip19.decode(o.localNsec).data as Uint8Array) : o.localNsec;
+
     const info: Info = {
       authMethod: o.method,
       pubkey: o.pubkey,
       relays: o.relays,
-      sk: o.localNsec,
+      sk,
       otpData: o.otpData,
       name: o.name,
     };

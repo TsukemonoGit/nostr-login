@@ -366,8 +366,9 @@ class AuthNostrService extends EventEmitter implements Signer {
 
   public async setLocal(info: Info, signup?: boolean) {
     const generation = this.beginAuthAttempt();
-    this.releaseSigner();
+    // 鍵が不正な場合に現在の署名器を失わないよう、破棄より先に作る
     const localSigner = new PrivateKeySigner(info.sk!);
+    this.releaseSigner();
     this.localSigner = localSigner;
 
     if (signup) await createProfile(info, this.profilePool, localSigner, this.params.optionsModal.signupRelays, this.params.optionsModal.outboxRelays);
